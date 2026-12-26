@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.criba.BuildConfig
 import app.criba.data.Filters
 import app.criba.data.Kind
 import app.criba.data.MediaItem
@@ -93,7 +94,20 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Criba", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Row {
+                Text(
+                    "Criba",
+                    Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "v${BuildConfig.VERSION_NAME}",
+                    Modifier.alignByBaseline().padding(start = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             TextButton(onClick = onStats) { Text("Estadísticas") }
         }
 

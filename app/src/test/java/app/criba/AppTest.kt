@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.view.PixelCopy
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
@@ -186,10 +187,12 @@ class AppTest {
         val intent = shadowOf(compose.activity).nextStartedActivity
         assertEquals("com.google.android.apps.photos", intent.`package`)
         assertEquals(items[0].uri, intent.data)
+        assertEquals(MediaStore.ACTION_REVIEW, intent.action)
     }
 
     @Test fun fullTour() {
         launch()
+        compose.onNodeWithText("v${BuildConfig.VERSION_NAME}").assertExists()
         shot("1-inicio")
         compose.onNodeWithText("Empezar").performClick()
         compose.waitForIdle()
