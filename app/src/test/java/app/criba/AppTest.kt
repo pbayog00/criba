@@ -1,0 +1,239 @@
+package app.criba
+
+import android.app.Application
+import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.test.core.app.ApplicationProvider
+import app.criba.data.Decision
+import app.criba.data.Filters
+import app.criba.data.MediaItem
+import app.criba.data.MediaLibrary
+import app.criba.data.Order
+import app.criba.data.Store
+import app.criba.ui.CribaTheme
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.asImage
+import coil3.test.FakeImageLoaderEngine
+import coil3.test.default
+import coil3.test.intercept
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Recorre la app con una galería falsa y guarda capturas en build/capturas. */
+@OptIn(DelicateCoilApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "es-w412dp-h915dp-420dpi", application = Application::class)
+class AppTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val items = (1L..12L).map {
+        val landscape = it % 3 == 0L
+        MediaItem(
+            it, it == 5L, (13 - it) * 3_400_000, 1_700_000_000_000 - it * 86_400_000 * 9, if (it == 5L) 83_000 else 0,
+            if (landscape) 1600 else 1200, if (landscape) 1200 else 1600, if (it % 2 == 0L) "WhatsApp Images" else "Camera", "IMG_$it",
+        )
+    }
+    private val media = object : MediaLibrary {
+        var gone = emptySet<Long>()
+        override fun load() = items.filter { it.id !in gone }
+        override fun trashRequest(items: List<MediaItem>): PendingIntent = error("no se usa")
+    }
+    private lateinit var model: CribaViewModel
+
+    @Before fun setUp() {
+        val engine = FakeImageLoaderEngine.Builder()
+            .apply { items.forEach { item -> intercept({ it == item.uri }, picture(item).asImage()) } }
+            .build()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(app).components { add(engine) }.build())
+        val store = Store(app)
+        store.save(Filters(order = Order.SIZE_DESC))
+        model = CribaViewModel(app, media, store, Dispatchers.Main.immediate)
+    }
+
+    private fun picture(item: MediaItem): Bitmap {
+        val b = Bitmap.createBitmap(item.width / 2, item.height / 2, Bitmap.Config.ARGB_8888)
+        val hue = item.id * 47f % 360
+        val w = b.width.toFloat()
+        val h = b.height.toFloat()
+        fun color(shift: Float, s: Float, v: Float) = android.graphics.Color.HSVToColor(floatArrayOf((hue + shift) % 360, s, v))
+        Canvas(b).apply {
+            drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, color(0f, .35f, .95f), color(40f, .5f, .8f), Shader.TileMode.CLAMP) })
+            drawCircle(w * .68f, h * .3f, w * .11f, Paint().apply { color = android.graphics.Color.WHITE; alpha = 220 })
+            drawOval(-w * .3f, h * .62f, w * .8f, h * 1.4f, Paint().apply { color = color(80f, .55f, .55f) })
+            drawOval(w * .25f, h * .72f, w * 1.4f, h * 1.5f, Paint().apply { color = color(100f, .6f, .38f) })
+        }
+        return b
+    }
+
+    private fun launch(dark: Boolean = false) {
+        model.refresh()
+        compose.setContent {
+            CribaTheme(dark) { Surface(Modifier.fillMaxSize()) { Navigation(model, partialAccess = false) {} } }
+        }
+        until { model.preview.isNotEmpty() }
+        compose.waitForIdle()
+    }
+
+    private fun until(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        compose.waitForIdle()
+        condition()
+    }
+
+    private fun shot(name: String) {
+        val file = File("build/capturas/$name.png").apply { parentFile!!.mkdirs() }
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread {
+            PixelCopy.request(compose.activity.window, bitmap, {}, Handler(Looper.getMainLooper()))
+        }
+        compose.waitForIdle()
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Arrastra una fracción del ancho de la zona de juego, sin soltar. */
+    private fun drag(dx: Float, dy: Float = 0f) = compose.onNodeWithTag("tarjeta").performTouchInput {
+        down(center)
+        val step = Offset(dx * 1000f, dy * 1000f) / 20f
+        repeat(20) { moveBy(step, 16) }
+    }
+
+    private fun release() {
+        compose.onNodeWithTag("tarjeta").performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    private fun decision(id: Long) = model.records[items.first { it.id == id }.key]?.decision
+
+    @Test fun shortDragDoesNothing() {
+        launch()
+        compose.onNodeWithText("Empezar").performClick()
+        // Rápido pero corto: la velocidad no debe bastar.
+        compose.onNodeWithTag("tarjeta").performTouchInput {
+            down(center); moveBy(Offset(-90f, 0f), 8); moveBy(Offset(-90f, 0f), 8); up()
+        }
+        compose.waitForIdle()
+        assertEquals(1L, model.queue.first().id)
+        assertTrue(model.records.isEmpty())
+        // Un único salto largo, como llega el gesto si el móvil va lento, también cuenta y no abre la foto.
+        compose.onNodeWithTag("tarjeta").performTouchInput { down(center); moveBy(Offset(-500f, 0f), 16); up() }
+        compose.waitForIdle()
+        assertEquals(Decision.DISCARD, decision(1))
+        compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
+        // Un toque sí la abre.
+        compose.onNodeWithTag("tarjeta").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Cerrar").assertExists()
+    }
+
+    @Test fun fullTour() {
+        launch()
+        shot("1-inicio")
+        compose.onNodeWithText("Empezar").performClick()
+        compose.waitForIdle()
+        shot("2-tarjeta")
+
+        drag(-.5f); compose.waitForIdle(); shot("3-borrar")
+        release()
+        assertEquals(Decision.DISCARD, decision(1))
+        drag(.5f); compose.waitForIdle(); shot("4-conservar")
+        release()
+        assertEquals(Decision.KEEP, decision(2))
+        drag(0f, -.6f); compose.waitForIdle(); shot("5-luego")
+        release()
+        assertEquals(null, decision(3))
+        assertEquals(4L, model.queue.first().id)
+
+        compose.onNodeWithContentDescription("Deshacer").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Deshacer").performClick(); compose.waitForIdle()
+        assertEquals(2L, model.queue.first().id)
+        assertEquals(null, decision(2))
+        // Tras deshacer, la tarjeta vuelve y se puede volver a decidir.
+        repeat(6) { compose.onNodeWithContentDescription("Borrar").performClick(); compose.waitForIdle() }
+        assertEquals(8L, model.queue.first().id)
+
+        compose.onNodeWithContentDescription("Revisar lo marcado para borrar").performClick()
+        compose.waitForIdle(); shot("6-revision")
+        compose.onNodeWithContentDescription("IMG_1").performClick()
+        until { model.pending.size == 6 }
+        assertEquals(Decision.KEEP, decision(1))
+
+        // Android confirma el borrado, pero uno de los archivos sigue ahí: ese no se cuenta.
+        media.gone = setOf(2, 3, 4, 5, 6)
+        var gone = 0
+        compose.runOnIdle { model.onTrashConfirmed(model.pending) { gone = it.size } }
+        until { gone > 0 }
+        assertEquals(5, gone)
+        assertEquals(Decision.DISCARD, decision(7))
+        until { model.stats.trashed.count == 5 }
+        assertEquals(1, model.stats.trashed.videos)
+        repeat(2) { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
+        compose.onNodeWithText("Estadísticas").performClick(); compose.waitForIdle()
+        shot("8-estadisticas")
+
+        // Lo decidido sobrevive a cerrar la app.
+        assertEquals(model.records, Store(app).records())
+
+        // Restaurar una desde la papelera la devuelve a «por revisar».
+        media.gone = setOf(3, 4, 5, 6)
+        compose.runOnIdle { model.refresh() }
+        until { decision(2) == null }
+    }
+
+    @Test fun statsAndDarkHome() {
+        media.gone = setOf(1, 2)
+        launch(dark = true)
+        shot("7-inicio-oscuro")
+        compose.onNodeWithText("Orden").performClick()
+        compose.onNodeWithText("Más antiguas primero").performClick()
+        compose.waitForIdle()
+        assertEquals(Order.DATE_ASC, model.filters.order)
+        compose.onNodeWithText("Fechas").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Quitar fechas").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Estadísticas").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Todavía nada.").assertExists()
+    }
+
+    @Test fun finishing() {
+        media.gone = (4L..12L).toSet()
+        launch()
+        compose.onNodeWithText("Empezar").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Borrar").performClick(); compose.waitForIdle()
+        repeat(2) { compose.onNodeWithContentDescription("Conservar").performClick(); compose.waitForIdle() }
+        compose.onAllNodesWithTag("tarjeta").assertCountEquals(0)
+        until { model.pending.size == 1 }
+        shot("9-final")
+    }
+}
