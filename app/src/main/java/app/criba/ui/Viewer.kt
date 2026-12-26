@@ -80,6 +80,14 @@ fun Viewer(item: MediaItem, onClose: () -> Unit) {
             val video = rememberVideo(item, muted = false)
             VideoSurface(video, zoomed.aspectRatio(item.aspectRatio))
         }
+        OpenInPhotos(
+            item,
+            Modifier
+                .align(Alignment.TopStart)
+                .systemBarsPadding()
+                .padding(12.dp)
+                .background(Color.Black.copy(alpha = .45f), CircleShape),
+        )
         IconButton(
             onClick = onClose,
             modifier = Modifier

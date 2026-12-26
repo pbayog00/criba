@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -156,6 +158,34 @@ class AppTest {
         compose.onNodeWithTag("tarjeta").performClick()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Cerrar").assertExists()
+    }
+
+    @Test fun landscapePhotoSwipesFromAnywhere() {
+        media.gone = setOf(1, 2) // La primera pasa a ser la 3, horizontal.
+        launch()
+        compose.onNodeWithText("Empezar").performClick(); compose.waitForIdle()
+        shot("horizontal")
+        val area = compose.onNodeWithTag("zona")
+        // Un toque fuera de la foto no hace nada.
+        area.performTouchInput { click(Offset(centerX, 40f)) }; compose.waitForIdle()
+        compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
+        fun swipe(y: Float) {
+            area.performTouchInput { down(Offset(centerX, y)); repeat(10) { moveBy(Offset(-50f, 0f), 16) }; up() }
+            compose.waitForIdle()
+        }
+        swipe(40f) // Muy por encima de la foto.
+        assertEquals(Decision.DISCARD, decision(3))
+        swipe(area.fetchSemanticsNode().size.height - 20f) // Sobre los datos, justo encima de los botones.
+        assertEquals(Decision.DISCARD, decision(4))
+    }
+
+    @Test fun opensInGooglePhotos() {
+        launch()
+        compose.onNodeWithText("Empezar").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Abrir en Google Fotos").performClick(); compose.waitForIdle()
+        val intent = shadowOf(compose.activity).nextStartedActivity
+        assertEquals("com.google.android.apps.photos", intent.`package`)
+        assertEquals(items[0].uri, intent.data)
     }
 
     @Test fun fullTour() {

@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,6 +65,8 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -137,6 +141,7 @@ fun SwipeScreen(
                     Modifier.weight(1f),
                     color = Color.White.copy(alpha = .75f),
                 )
+                if (top != null) OpenInPhotos(top)
                 PendingPill(pending, onReview)
             }
 
@@ -214,69 +219,104 @@ private fun Deck(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val areaWidth = constraints.maxWidth.toFloat()
-            val areaHeight = constraints.maxHeight.toFloat()
-            val current = remember(top.key, areaWidth, areaHeight) {
-                val returning = undone?.takeIf { it.item.key == top.key }
-                CardMotion(areaWidth, areaHeight, returning?.let { it.decision.direction() })
-            }
-            LaunchedEffect(current) {
-                motion = current
-                current.settle()
-            }
-            ThresholdHaptics(current)
-
-            // La siguiente ya está cargada debajo y va apareciendo al apartar la de arriba.
-            for (item in queue.take(2).asReversed()) {
-                key(item.key) {
-                    MediaCard(
-                        item = item,
-                        isTop = item.key == top.key,
-                        motion = current,
-                        video = video.takeIf { item.key == top.key },
-                        muted = muted,
-                        onMute = onMute,
-                        onOpen = { onOpen(item) },
-                        onRelease = { d -> if (d != null) leave(d, fromButton = false) else scope.launch { current.settle() } },
-                    )
+    // Toda la zona por encima de los botones sirve para deslizar, sea cual sea la forma de la foto.
+    var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var photo by remember { mutableStateOf<Rect?>(null) }
+    val release by rememberUpdatedState { direction: Direction? ->
+        if (direction != null) leave(direction, fromButton = false) else motion?.let { scope.launch { it.settle() } }
+        Unit
+    }
+    val tap by rememberUpdatedState { position: Offset ->
+        if (photo?.contains(position) == true) video?.toggle() ?: onOpen(top)
+    }
+    // Arrastrar y tocar se deciden en un solo sitio: un deslizamiento nunca cuenta como toque.
+    val gestures = Modifier
+        .onGloballyPositioned { area = it }
+        .systemGestureExclusion()
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val start = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                    change.consume()
+                    motion?.drag(over)
+                }
+                if (start != null) {
+                    val released = drag(start.id) {
+                        motion?.drag(it.positionChange())
+                        it.consume()
+                    }
+                    release(motion?.pull?.takeIf { released && it.armed }?.direction)
+                } else {
+                    val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                    if (up != null && up.changedToUp() && up.uptimeMillis - down.uptimeMillis < 500) tap(down.position)
                 }
             }
         }
 
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (video != null) {
-                Slider(
-                    value = video.progress.coerceIn(0f, 1f),
-                    onValueChange = video::seek,
-                    modifier = Modifier.fillMaxWidth().height(28.dp),
-                    colors = SliderDefaults.colors(inactiveTrackColor = Color.White.copy(alpha = .2f)),
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).then(gestures).testTag("zona")) {
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val areaWidth = constraints.maxWidth.toFloat()
+                val areaHeight = constraints.maxHeight.toFloat()
+                val current = remember(top.key, areaWidth, areaHeight) {
+                    val returning = undone?.takeIf { it.item.key == top.key }
+                    CardMotion(areaWidth, areaHeight, returning?.let { it.decision.direction() })
+                }
+                LaunchedEffect(current) {
+                    motion = current
+                    current.settle()
+                }
+                ThresholdHaptics(current)
+
+                // La siguiente ya está cargada debajo y va apareciendo al apartar la de arriba.
+                for (item in queue.take(2).asReversed()) {
+                    key(item.key) {
+                        MediaCard(
+                            item = item,
+                            isTop = item.key == top.key,
+                            motion = current,
+                            video = video.takeIf { item.key == top.key },
+                            muted = muted,
+                            onMute = onMute,
+                            onPlaced = { card -> photo = area?.takeIf { it.isAttached }?.localBoundingBoxOf(card, clipBounds = false) },
+                        )
+                    }
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (video != null) {
+                    Slider(
+                        value = video.progress.coerceIn(0f, 1f),
+                        onValueChange = video::seek,
+                        modifier = Modifier.fillMaxWidth().height(28.dp),
+                        colors = SliderDefaults.colors(inactiveTrackColor = Color.White.copy(alpha = .2f)),
+                    )
+                }
+                Text(
+                    listOfNotNull(
+                        formatSize(top.size),
+                        formatDate(top.dateMs),
+                        formatDuration(top.durationMs).takeIf { top.isVideo },
+                    ).joinToString("  ·  "),
+                    Modifier.padding(top = 8.dp),
+                    color = Color.White,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    top.album,
+                    color = Color.White.copy(alpha = .6f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                listOfNotNull(
-                    formatSize(top.size),
-                    formatDate(top.dateMs),
-                    formatDuration(top.durationMs).takeIf { top.isVideo },
-                ).joinToString("  ·  "),
-                Modifier.padding(top = 8.dp),
-                color = Color.White,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                top.album,
-                color = Color.White.copy(alpha = .6f),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
 
         Row(
@@ -316,8 +356,7 @@ private fun MediaCard(
     video: VideoState?,
     muted: Boolean,
     onMute: () -> Unit,
-    onOpen: () -> Unit,
-    onRelease: (Direction?) -> Unit,
+    onPlaced: (LayoutCoordinates) -> Unit,
 ) {
     // Si las dimensiones guardadas no cuadran con la imagen real, manda la imagen.
     var ratio by remember { mutableFloatStateOf(item.aspectRatio) }
@@ -326,37 +365,11 @@ private fun MediaCard(
     val width = with(density) { (fit * ratio).toDp() }
     val height = with(density) { fit.toDp() }
     val shape = RoundedCornerShape(26.dp)
-    val release by rememberUpdatedState(onRelease)
-    val tap by rememberUpdatedState(if (video != null) video::toggle else onOpen)
-
-    val gestures = if (!isTop) Modifier else Modifier
-        .systemGestureExclusion()
-        // Arrastrar y tocar se deciden en un solo sitio: un deslizamiento nunca cuenta como toque.
-        .pointerInput(motion) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val start = awaitTouchSlopOrCancellation(down.id) { change, over ->
-                    change.consume()
-                    motion.drag(over)
-                }
-                if (start != null) {
-                    val released = drag(start.id) {
-                        motion.drag(it.positionChange())
-                        it.consume()
-                    }
-                    release(motion.pull.takeIf { released && it.armed }?.direction)
-                } else {
-                    val up = currentEvent.changes.firstOrNull { it.id == down.id }
-                    if (up != null && up.changedToUp() && up.uptimeMillis - down.uptimeMillis < 500) tap()
-                }
-            }
-        }
 
     Box(
         Modifier
             .zIndex(if (isTop) 1f else 0f)
-            // El gesto va por fuera de la capa animada para que girar la tarjeta no desvíe el dedo.
-            .then(gestures)
+            .onGloballyPositioned { if (isTop) onPlaced(it) }
             .graphicsLayer {
                 val progress = motion.pull.progress.coerceIn(0f, 1f)
                 if (isTop) {
