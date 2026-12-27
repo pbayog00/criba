@@ -90,6 +90,7 @@ private val Direction.color
         Direction.KEEP -> KeepColor
         Direction.DISCARD -> DiscardColor
         Direction.LATER -> LaterColor
+        Direction.FAVORITE -> FavoriteColor
     }
 
 private val Direction.icon
@@ -97,10 +98,12 @@ private val Direction.icon
         Direction.KEEP -> Icons.Heart
         Direction.DISCARD -> Icons.Trash
         Direction.LATER -> Icons.Later
+        Direction.FAVORITE -> Icons.Star
     }
 
 private fun Decision?.direction() = when (this) {
     Decision.KEEP -> Direction.KEEP
+    Decision.FAVORITE -> Direction.FAVORITE
     null -> Direction.LATER
     else -> Direction.DISCARD
 }
@@ -109,6 +112,7 @@ private fun Direction.decision() = when (this) {
     Direction.KEEP -> Decision.KEEP
     Direction.DISCARD -> Decision.DISCARD
     Direction.LATER -> null
+    Direction.FAVORITE -> Decision.FAVORITE
 }
 
 @Composable
@@ -304,6 +308,7 @@ private fun Deck(
                         formatSize(top.size),
                         formatDate(top.dateMs),
                         formatDuration(top.durationMs).takeIf { top.isVideo },
+                        "★ Favorita".takeIf { top.isFavorite },
                     ).joinToString("  ·  "),
                     Modifier.padding(top = 8.dp),
                     color = Color.White,
@@ -321,12 +326,13 @@ private fun Deck(
 
         Row(
             Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundAction(Icons.Trash, "Borrar", 64, DiscardColor) { leave(Direction.DISCARD, true) }
             RoundAction(Icons.Undo, "Deshacer", 48, Color.White, canUndo) { if (motion?.leaving != true) onUndo() }
             RoundAction(Icons.Later, "Decidir luego", 48, Color.White) { leave(Direction.LATER, true) }
+            RoundAction(Icons.Star, "Favorita", 48, Color.White) { leave(Direction.FAVORITE, true) }
             RoundAction(Icons.Heart, "Conservar", 64, KeepColor) { leave(Direction.KEEP, true) }
         }
     }
@@ -515,7 +521,7 @@ private fun Finished(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "${countOf(history.count { it.decision == Decision.KEEP }, "conservada", "conservadas")} · " +
+            "${countOf(history.count { it.decision?.isKept == true }, "conservada", "conservadas")} · " +
                 "${countOf(discarded.size, "para borrar", "para borrar")} · " +
                 "${countOf(history.count { it.decision == null }, "para luego", "para luego")}",
             Modifier.padding(top = 8.dp, bottom = 28.dp),

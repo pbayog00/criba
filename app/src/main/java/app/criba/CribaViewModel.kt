@@ -165,6 +165,21 @@ class CribaViewModel(
         }
     }
 
+    fun toFavorite(): List<MediaItem> =
+        library.orEmpty().filter { records[it.key]?.decision == Decision.FAVORITE }
+
+    fun favoriteRequest(items: List<MediaItem>): PendingIntent = media.favoriteRequest(items)
+
+    /** [done] recibe cuántas tienen de verdad la marca en Android. */
+    fun onFavoritesConfirmed(requested: List<MediaItem>, done: (Int) -> Unit) {
+        update(requested.associate { it.key to it.record(Decision.KEEP) })
+        viewModelScope.launch {
+            reload()
+            val keys = requested.mapTo(HashSet()) { it.key }
+            done(library.orEmpty().count { it.key in keys && it.isFavorite })
+        }
+    }
+
     private fun MediaItem.record(decision: Decision) = Record(decision, isVideo, size)
 
     private fun update(changes: Map<String, Record?>) {

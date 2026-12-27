@@ -36,7 +36,7 @@ fun buildQueue(
     val end = filters.to?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: Long.MAX_VALUE
     val matching = library.filter { item ->
         val decision = records[item.key]?.decision
-        val pending = decision == null || (decision == Decision.KEEP && filters.includeKept)
+        val pending = decision == null || (decision.isKept && filters.includeKept)
         pending &&
             (filters.kind == Kind.ALL || (filters.kind == Kind.VIDEO) == item.isVideo) &&
             item.dateMs >= start && item.dateMs < end &&

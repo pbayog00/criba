@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,7 +148,7 @@ private fun Welcome(onAllow: () -> Unit) {
 enum class Screen { HOME, SWIPE, REVIEW, STATS }
 
 /** Android limita cuántos elementos admite cada petición; las listas enormes van por tandas. */
-private const val TRASH_BATCH = 1000
+private const val BATCH = 1000
 
 @Composable
 fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -> Unit) {
@@ -202,12 +203,44 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
         }
     }
     launchBatch = {
-        batch = waiting.take(TRASH_BATCH)
-        waiting = waiting.drop(TRASH_BATCH)
+        batch = waiting.take(BATCH)
+        waiting = waiting.drop(BATCH)
         runCatching { trash.launch(IntentSenderRequest.Builder(model.trashRequest(batch).intentSender).build()) }
             .onFailure {
                 finishTrash()
                 scope.launch { snackbar.showSnackbar("Android no ha permitido el borrado: ${it.message}") }
+            }
+    }
+
+    // Las favoritas se marcan juntas al volver al inicio: así no se interrumpe el deslizar y deshacer es inmediato.
+    var favoriting by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var favoritesFailed by remember { mutableStateOf(false) }
+    val favorite = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+        val items = favoriting
+        favoriting = emptyList()
+        if (result.resultCode == Activity.RESULT_OK) {
+            model.onFavoritesConfirmed(items) { marked ->
+                scope.launch {
+                    snackbar.showSnackbar(
+                        if (marked == items.size) countOf(marked, "marcada como favorita", "marcadas como favoritas")
+                        else "Android solo ha marcado $marked de ${items.size} como favoritas",
+                    )
+                }
+            }
+        } else {
+            favoritesFailed = true
+        }
+    }
+    LaunchedEffect(screen, model.library) {
+        if (screen != Screen.HOME || favoriting.isNotEmpty() || favoritesFailed) return@LaunchedEffect
+        val items = model.toFavorite().take(BATCH)
+        if (items.isEmpty()) return@LaunchedEffect
+        favoriting = items
+        runCatching { favorite.launch(IntentSenderRequest.Builder(model.favoriteRequest(items).intentSender).build()) }
+            .onFailure {
+                favoriting = emptyList()
+                favoritesFailed = true
+                snackbar.showSnackbar("No se han podido marcar las favoritas: ${it.message}")
             }
     }
 
@@ -232,7 +265,7 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                     filters = model.filters,
                     partialAccess = partialAccess,
                     onFilters = model::changeFilters,
-                    onStart = { model.start(); screen = Screen.SWIPE },
+                    onStart = { favoritesFailed = false; model.start(); screen = Screen.SWIPE },
                     onReview = ::review,
                     onStats = { screen = Screen.STATS },
                     onFullAccess = onFullAccess,
