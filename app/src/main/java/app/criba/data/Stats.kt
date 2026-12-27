@@ -23,7 +23,7 @@ fun computeStats(library: List<MediaItem>, records: Map<String, Record>): Stats 
     var stats = Stats()
     for (r in records.values) {
         stats = when (r.decision) {
-            Decision.KEEP, Decision.FAVORITE -> stats.copy(kept = stats.kept.plus(r.isVideo, r.size))
+            Decision.KEEP -> stats.copy(kept = stats.kept.plus(r.isVideo, r.size))
             Decision.DISCARD -> stats.copy(pending = stats.pending.plus(r.isVideo, r.size))
             Decision.TRASHED -> stats.copy(
                 trashed = stats.trashed.plus(r.isVideo, r.size),

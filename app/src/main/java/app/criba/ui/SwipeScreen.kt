@@ -90,7 +90,7 @@ private val Direction.color
         Direction.KEEP -> KeepColor
         Direction.DISCARD -> DiscardColor
         Direction.LATER -> LaterColor
-        Direction.FAVORITE -> FavoriteColor
+        Direction.OPEN -> OpenColor
     }
 
 private val Direction.icon
@@ -98,12 +98,11 @@ private val Direction.icon
         Direction.KEEP -> Icons.Heart
         Direction.DISCARD -> Icons.Trash
         Direction.LATER -> Icons.Later
-        Direction.FAVORITE -> Icons.Star
+        Direction.OPEN -> Icons.Open
     }
 
 private fun Decision?.direction() = when (this) {
     Decision.KEEP -> Direction.KEEP
-    Decision.FAVORITE -> Direction.FAVORITE
     null -> Direction.LATER
     else -> Direction.DISCARD
 }
@@ -111,8 +110,7 @@ private fun Decision?.direction() = when (this) {
 private fun Direction.decision() = when (this) {
     Direction.KEEP -> Decision.KEEP
     Direction.DISCARD -> Decision.DISCARD
-    Direction.LATER -> null
-    Direction.FAVORITE -> Decision.FAVORITE
+    Direction.LATER, Direction.OPEN -> null
 }
 
 @Composable
@@ -209,6 +207,7 @@ private fun Deck(
     viewerOpen: Boolean,
 ) {
     val top = queue.first()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var motion by remember { mutableStateOf<CardMotion?>(null) }
     val decide by rememberUpdatedState(onDecide)
@@ -227,7 +226,12 @@ private fun Deck(
     var area by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var photo by remember { mutableStateOf<Rect?>(null) }
     val release by rememberUpdatedState { direction: Direction? ->
-        if (direction != null) leave(direction, fromButton = false) else motion?.let { scope.launch { it.settle() } }
+        if (direction != null && direction != Direction.OPEN) {
+            leave(direction, fromButton = false)
+        } else {
+            motion?.let { scope.launch { it.settle() } }
+            if (direction == Direction.OPEN && motion?.leaving == false) context.openInPhotos(top)
+        }
         Unit
     }
     val tap by rememberUpdatedState { position: Offset ->
@@ -308,7 +312,6 @@ private fun Deck(
                         formatSize(top.size),
                         formatDate(top.dateMs),
                         formatDuration(top.durationMs).takeIf { top.isVideo },
-                        "★ Favorita".takeIf { top.isFavorite },
                     ).joinToString("  ·  "),
                     Modifier.padding(top = 8.dp),
                     color = Color.White,
@@ -326,13 +329,12 @@ private fun Deck(
 
         Row(
             Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundAction(Icons.Trash, "Borrar", 64, DiscardColor) { leave(Direction.DISCARD, true) }
             RoundAction(Icons.Undo, "Deshacer", 48, Color.White, canUndo) { if (motion?.leaving != true) onUndo() }
             RoundAction(Icons.Later, "Decidir luego", 48, Color.White) { leave(Direction.LATER, true) }
-            RoundAction(Icons.Star, "Favorita", 48, Color.White) { leave(Direction.FAVORITE, true) }
             RoundAction(Icons.Heart, "Conservar", 64, KeepColor) { leave(Direction.KEEP, true) }
         }
     }
@@ -377,7 +379,9 @@ private fun MediaCard(
             .zIndex(if (isTop) 1f else 0f)
             .onGloballyPositioned { if (isTop) onPlaced(it) }
             .graphicsLayer {
-                val progress = motion.pull.progress.coerceIn(0f, 1f)
+                // Al abrir en Google Fotos la tarjeta se queda, así que la siguiente no asoma.
+                val pull = motion.pull
+                val progress = if (pull.direction == Direction.OPEN) 0f else pull.progress.coerceIn(0f, 1f)
                 if (isTop) {
                     val offset = motion.offset
                     translationX = offset.x
@@ -521,7 +525,7 @@ private fun Finished(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "${countOf(history.count { it.decision?.isKept == true }, "conservada", "conservadas")} · " +
+            "${countOf(history.count { it.decision == Decision.KEEP }, "conservada", "conservadas")} · " +
                 "${countOf(discarded.size, "para borrar", "para borrar")} · " +
                 "${countOf(history.count { it.decision == null }, "para luego", "para luego")}",
             Modifier.padding(top = 8.dp, bottom = 28.dp),

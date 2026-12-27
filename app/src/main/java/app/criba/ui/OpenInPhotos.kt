@@ -23,7 +23,7 @@ fun OpenInPhotos(item: MediaItem, modifier: Modifier = Modifier) {
 }
 
 // No usar la acción REVIEW de las cámaras: Google Fotos abre entonces la foto suelta y sin menú.
-private fun Context.openInPhotos(item: MediaItem) {
+fun Context.openInPhotos(item: MediaItem) {
     val view = Intent(Intent.ACTION_VIEW)
         .setDataAndType(item.uri, if (item.isVideo) "video/*" else "image/*")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

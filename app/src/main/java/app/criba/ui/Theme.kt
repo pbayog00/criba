@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 
 val KeepColor = Color(0xFF2FAE73)
 val DiscardColor = Color(0xFFE5484D)
-val FavoriteColor = Color(0xFFDB9200)
+val OpenColor = Color(0xFF6B6A75)
 val LaterColor = Color(0xFF5B8DEF)
 
 val PhotoSeries @Composable get() = if (isSystemInDarkTheme()) Color(0xFF3987E5) else Color(0xFF2A78D6)

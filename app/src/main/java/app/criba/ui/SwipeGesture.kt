@@ -16,7 +16,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-enum class Direction { KEEP, DISCARD, LATER, FAVORITE }
+enum class Direction {
+    KEEP, DISCARD, LATER,
+
+    /** Abrir en Google Fotos: no decide nada y la tarjeta vuelve a su sitio. */
+    OPEN,
+}
 
 /** Parte del ancho (o del alto, hacia arriba y hacia abajo) que hay que superar para que soltar cuente. */
 const val HORIZONTAL_THRESHOLD = .35f
@@ -33,7 +38,7 @@ fun pullOf(offset: Offset, width: Float, height: Float): Pull {
     val horizontal = abs(offset.x) / (width * HORIZONTAL_THRESHOLD)
     val vertical = abs(offset.y) / (height * VERTICAL_THRESHOLD)
     return when {
-        vertical > horizontal -> Pull(if (offset.y < 0) Direction.LATER else Direction.FAVORITE, vertical)
+        vertical > horizontal -> Pull(if (offset.y < 0) Direction.LATER else Direction.OPEN, vertical)
         offset.x > 0 -> Pull(Direction.KEEP, horizontal)
         offset.x < 0 -> Pull(Direction.DISCARD, horizontal)
         else -> Pull(null, 0f)
@@ -68,7 +73,7 @@ class CardMotion(val width: Float, val height: Float, enterFrom: Direction?) {
         if (leaving) return
         leaving = true
         val target = exitPoint(direction).let {
-            if (direction == Direction.LATER || direction == Direction.FAVORITE) it.copy(x = offset.x) else it.copy(y = it.y + offset.y)
+            if (direction == Direction.LATER) it.copy(x = offset.x) else it.copy(y = it.y + offset.y)
         }
         animateTo(target, tween(if (fromButton) 340 else 230, easing = FastOutLinearInEasing))
     }
@@ -86,6 +91,6 @@ class CardMotion(val width: Float, val height: Float, enterFrom: Direction?) {
         Direction.KEEP -> Offset(width * 1.35f, 0f)
         Direction.DISCARD -> Offset(-width * 1.35f, height * .12f)
         Direction.LATER -> Offset(0f, -height * 1.3f)
-        Direction.FAVORITE -> Offset(0f, height * 1.5f)
+        Direction.OPEN -> Offset.Zero
     }
 }

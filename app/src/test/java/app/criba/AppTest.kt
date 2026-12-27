@@ -71,13 +71,7 @@ class AppTest {
     }
     private val media = object : MediaLibrary {
         var gone = emptySet<Long>()
-        var favorites = emptySet<Long>()
-        override fun load() = items.filter { it.id !in gone }.map { it.copy(isFavorite = it.id in favorites) }
-        override fun favoriteRequest(items: List<MediaItem>): PendingIntent {
-            favoriteRequests += items.map { it.id }
-            return PendingIntent.getActivity(app, 0, Intent("favorita"), PendingIntent.FLAG_IMMUTABLE)
-        }
-        val favoriteRequests = mutableListOf<List<Long>>()
+        override fun load() = items.filter { it.id !in gone }
         override fun trashRequest(items: List<MediaItem>): PendingIntent = error("no se usa")
     }
     private lateinit var model: CribaViewModel
@@ -186,30 +180,28 @@ class AppTest {
         assertEquals(Decision.DISCARD, decision(4))
     }
 
-    @Test fun swipeDownMarksFavorite() {
+    @Test fun swipeDownOpensGooglePhotosWithoutDeciding() {
         launch()
         compose.onNodeWithText("Empezar").performClick(); compose.waitForIdle()
         drag(0f, .15f); release() // Corto: no cuenta.
-        assertEquals(null, decision(1))
-        drag(0f, .5f); compose.waitForIdle(); shot("favorita"); release()
-        assertEquals(Decision.FAVORITE, decision(1))
-        compose.onNodeWithContentDescription("Favorita").performClick(); compose.waitForIdle()
-        assertEquals(Decision.FAVORITE, decision(2))
-        compose.onNodeWithContentDescription("Deshacer").performClick(); compose.waitForIdle()
-        assertEquals(null, decision(2))
-        assertTrue("no se marca nada a media sesión", media.favoriteRequests.isEmpty())
-        // Lo pendiente sobrevive a que Android cierre la app.
-        assertEquals(Decision.FAVORITE, Store(app).records()[items[0].key]?.decision)
+        assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
+        drag(0f, .5f); compose.waitForIdle(); shot("abrir"); release()
+        val intent = shadowOf(compose.activity).nextStartedActivity
+        assertEquals("com.google.android.apps.photos", intent.`package`)
+        assertEquals(items[0].uri, intent.data)
+        assertEquals(1L, model.queue.first().id)
+        assertTrue(model.records.isEmpty())
+        // La tarjeta ha vuelto a su sitio y se puede decidir.
+        drag(-.5f); release()
+        assertEquals(Decision.DISCARD, decision(1))
+    }
 
-        compose.onNodeWithContentDescription("Volver").performClick(); compose.waitForIdle()
-        assertEquals(listOf(listOf(1L)), media.favoriteRequests)
-        media.favorites = setOf(1)
-        var marked = 0
-        compose.runOnIdle { model.onFavoritesConfirmed(model.toFavorite()) { marked = it } }
-        until { marked == 1 }
+    @Test fun favoritesFromVersion14StayKept() {
+        val store = Store(app)
+        store.writableDatabase.execSQL("INSERT INTO records VALUES ('${items[0].key}', 'F', 0, ${items[0].size})")
+        launch()
         assertEquals(Decision.KEEP, decision(1))
-        assertTrue(model.toFavorite().isEmpty())
-        until { model.preview.none { it.id == 1L } }
+        assertTrue(model.preview.none { it.id == 1L })
     }
 
     @Test fun opensInGooglePhotos() {

@@ -12,9 +12,6 @@ interface MediaLibrary {
 
     /** Petición que muestra el diálogo de Android para mover los elementos a la papelera. */
     fun trashRequest(items: List<MediaItem>): PendingIntent
-
-    /** Petición para ponerles la marca de favorito del sistema. */
-    fun favoriteRequest(items: List<MediaItem>): PendingIntent
 }
 
 class DeviceMediaLibrary(private val context: Context) : MediaLibrary {
@@ -24,7 +21,6 @@ class DeviceMediaLibrary(private val context: Context) : MediaLibrary {
             FileColumns._ID, FileColumns.MEDIA_TYPE, MediaColumns.SIZE, MediaColumns.DATE_TAKEN,
             MediaColumns.DATE_MODIFIED, MediaColumns.DURATION, MediaColumns.WIDTH, MediaColumns.HEIGHT,
             MediaColumns.ORIENTATION, MediaColumns.BUCKET_DISPLAY_NAME, MediaColumns.DISPLAY_NAME,
-            MediaColumns.IS_FAVORITE,
         )
         val items = ArrayList<MediaItem>()
         context.contentResolver.query(
@@ -49,7 +45,6 @@ class DeviceMediaLibrary(private val context: Context) : MediaLibrary {
                     height = if (rotated) width else height,
                     album = c.getString(9) ?: "Sin carpeta",
                     name = c.getString(10).orEmpty(),
-                    isFavorite = c.getInt(11) == 1,
                 )
             }
         }
@@ -58,7 +53,4 @@ class DeviceMediaLibrary(private val context: Context) : MediaLibrary {
 
     override fun trashRequest(items: List<MediaItem>): PendingIntent =
         MediaStore.createTrashRequest(context.contentResolver, items.map { it.uri }, true)
-
-    override fun favoriteRequest(items: List<MediaItem>): PendingIntent =
-        MediaStore.createFavoriteRequest(context.contentResolver, items.map { it.uri }, true)
 }
