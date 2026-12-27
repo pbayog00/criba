@@ -40,7 +40,7 @@ enum class Decision(val code: String) {
     TRASHED("T");
 
     companion object {
-        /** La versión 1.4 guardaba «F» en las favoritas, que también se conservaban. */
+        /** La versión de pruebas 1.4 guardaba «F» en las favoritas, que también se conservaban. */
         fun of(code: String) = if (code == "F") KEEP else entries.first { it.code == code }
     }
 }

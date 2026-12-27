@@ -17,8 +17,8 @@ android {
         applicationId = "app.criba"
         minSdk = 34
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.0.0"
     }
     signingConfigs {
         if (signing != null) create("release") {
