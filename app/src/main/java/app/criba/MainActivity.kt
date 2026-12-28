@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -40,6 +41,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -72,6 +74,7 @@ import app.criba.ui.StatsScreen
 import app.criba.ui.SwipeScreen
 import app.criba.ui.Viewer
 import app.criba.ui.countOf
+import app.criba.ui.formatCount
 import app.criba.ui.formatSize
 import kotlinx.coroutines.launch
 
@@ -153,7 +156,7 @@ private fun Welcome(onAllow: () -> Unit) {
 enum class Screen { HOME, SWIPE, REVIEW, STATS, DUPLICATES, LOG }
 
 /** Android limita cuántos elementos admite cada petición; las listas enormes van por tandas. */
-private const val TRASH_BATCH = 1000
+private const val REMOVAL_BATCH = 1000
 
 @Composable
 fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -> Unit) {
@@ -163,7 +166,10 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
     var viewing by remember { mutableStateOf<MediaItem?>(null) }
     var batch by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var waiting by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
-    var trashed by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var removed by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var stuck by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var permanent by remember { mutableStateOf(false) }
+    var offerPermanent by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -185,40 +191,55 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
         reviewFrom = screen
         screen = Screen.REVIEW
     }
-    fun finishTrash() {
-        val done = trashed
+    fun finishRemoval() {
+        val done = removed
+        val failed = stuck
         batch = emptyList()
         waiting = emptyList()
-        trashed = emptyList()
-        if (done.isEmpty()) return
-        scope.launch {
-            snackbar.showSnackbar(
-                "${countOf(done.size, "elemento", "elementos")} en la papelera · ${formatSize(done.sumOf { it.size })}",
-            )
+        removed = emptyList()
+        if (failed.isNotEmpty() && !permanent) {
+            // Siguen marcadas: se ofrece la otra vía en vez de dejar la lista igual sin explicación.
+            offerPermanent = failed
         }
-        if (model.records.values.none { it.decision == Decision.DISCARD }) back()
+        stuck = emptyList()
+        val message = listOfNotNull(
+            "${countOf(done.size, "elemento", "elementos")} ${if (permanent) "borrados" else "en la papelera"} · ${formatSize(done.sumOf { it.size })}"
+                .takeIf { done.isNotEmpty() },
+            "Android tampoco ha podido borrar ${formatCount(failed.size)}. Mira «Informar de un fallo» en el inicio."
+                .takeIf { failed.isNotEmpty() && permanent },
+        ).joinToString(". ")
+        if (message.isNotEmpty()) scope.launch { snackbar.showSnackbar(message) }
+        if (done.isNotEmpty() && model.records.values.none { it.decision == Decision.DISCARD }) back()
     }
 
     lateinit var launchBatch: () -> Unit
-    val trash = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+    val removal = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            model.onTrashConfirmed(batch) { gone ->
-                trashed = trashed + gone
-                if (waiting.isEmpty()) finishTrash() else launchBatch()
+            model.onRemovalConfirmed(batch, permanent) { gone, left ->
+                removed = removed + gone
+                stuck = stuck + left
+                if (waiting.isEmpty()) finishRemoval() else launchBatch()
             }
         } else {
-            finishTrash()
+            EventLog.add("borrado no permitido en el aviso de Android")
+            finishRemoval()
         }
     }
     launchBatch = {
-        batch = waiting.take(TRASH_BATCH)
-        waiting = waiting.drop(TRASH_BATCH)
-        runCatching { trash.launch(IntentSenderRequest.Builder(model.trashRequest(batch).intentSender).build()) }
-            .onFailure {
-                EventLog.error("Android ha rechazado el borrado", it)
-                finishTrash()
-                scope.launch { snackbar.showSnackbar("Android no ha permitido el borrado: ${it.message}") }
-            }
+        batch = waiting.take(REMOVAL_BATCH)
+        waiting = waiting.drop(REMOVAL_BATCH)
+        runCatching {
+            removal.launch(IntentSenderRequest.Builder(model.removalRequest(batch, permanent).intentSender).build())
+        }.onFailure {
+            EventLog.error("Android ha rechazado el borrado", it)
+            finishRemoval()
+            scope.launch { snackbar.showSnackbar("Android no ha permitido el borrado: ${it.message}") }
+        }
+    }
+    fun remove(items: List<MediaItem>, forever: Boolean) {
+        permanent = forever
+        waiting = items
+        launchBatch()
     }
 
     LaunchedEffect(screen) { EventLog.add("pantalla ${screen.name}") }
@@ -275,7 +296,7 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                         }
                     },
                     onOpen = { viewing = it },
-                    onTrash = { waiting = model.discarded(); launchBatch() },
+                    onTrash = { remove(model.discarded(), forever = false) },
                     onBack = ::back,
                 )
                 Screen.STATS -> StatsScreen(model.stats, ::back)
@@ -298,7 +319,34 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                 }
             }
         }
+        if (offerPermanent.isNotEmpty()) {
+            PermanentDialog(
+                count = offerPermanent.size,
+                onConfirm = {
+                    // Por si mientras tanto alguna se ha conservado o ha desaparecido.
+                    val still = offerPermanent.mapTo(HashSet()) { it.key }
+                    offerPermanent = emptyList()
+                    val items = model.discarded().filter { it.key in still }
+                    if (items.isNotEmpty()) remove(items, forever = true)
+                },
+                onDismiss = { offerPermanent = emptyList() },
+            )
+        }
         viewing?.let { Viewer(it) { viewing = null } }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 96.dp))
     }
 }
+
+@Composable
+private fun PermanentDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Android no ha podido mover ${formatCount(count)} a la papelera") },
+    text = {
+        Text(
+            "Siguen intactos en el móvil y en esta lista. Puedes borrarlos definitivamente, " +
+                "pero así no se podrán recuperar.",
+        )
+    },
+    confirmButton = { TextButton(onClick = onConfirm) { Text("Borrar para siempre", color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Dejarlos") } },
+)

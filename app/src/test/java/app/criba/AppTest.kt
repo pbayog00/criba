@@ -1,5 +1,6 @@
 package app.criba
 
+import android.app.Activity
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
@@ -38,6 +40,7 @@ import app.criba.data.MediaLibrary
 import app.criba.data.Order
 import app.criba.data.Record
 import app.criba.data.Store
+import app.criba.data.stuckFacts
 import app.criba.ui.CribaTheme
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -84,7 +87,14 @@ class AppTest {
         /** Las del mismo tamaño son iguales. */
         override fun open(item: MediaItem) = "${item.size}".byteInputStream()
         override fun thumbnail(item: MediaItem): Bitmap = picture(item).also { thumbnails++ }
-        override fun trashRequest(items: List<MediaItem>): PendingIntent = error("no se usa")
+        val requests = ArrayList<Pair<Boolean, List<Long>>>()
+        override fun trashRequest(items: List<MediaItem>) = request(false, items)
+        override fun deleteRequest(items: List<MediaItem>) = request(true, items)
+        override fun describeStuck(item: MediaItem) = "tipo=video/mp4"
+        private fun request(permanent: Boolean, items: List<MediaItem>): PendingIntent {
+            requests += permanent to items.map { it.id }
+            return PendingIntent.getActivity(app, 0, Intent("borrar"), PendingIntent.FLAG_IMMUTABLE)
+        }
     }
     private lateinit var model: CribaViewModel
 
@@ -267,7 +277,7 @@ class AppTest {
         // Android confirma el borrado, pero uno de los archivos sigue ahí: ese no se cuenta.
         media.gone = setOf(2, 3, 4, 5, 6)
         var gone = 0
-        compose.runOnIdle { model.onTrashConfirmed(model.pending) { gone = it.size } }
+        compose.runOnIdle { model.onRemovalConfirmed(model.pending, false) { done, _ -> gone = done.size } }
         until { gone > 0 }
         assertEquals(5, gone)
         assertEquals(Decision.DISCARD, decision(7))
@@ -447,5 +457,54 @@ class AppTest {
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(handler)
         }
+    }
+
+    /** Responde como Android: que sí, aunque [works] diga que parte sigue ahí. */
+    private fun answerAndroid(works: Set<Long>) {
+        media.gone = media.gone + works
+        val request = shadowOf(compose.activity).nextStartedActivityForResult
+        compose.runOnUiThread {
+            compose.activity.activityResultRegistry.dispatchResult(request.requestCode, Activity.RESULT_OK, null)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun offersPermanentRemovalForWhatAndroidLeavesBehind() {
+        Store(app).save(listOf(1, 5).associate { items[it - 1].key to Record(Decision.DISCARD, it == 5, items[it - 1].size) })
+        launch()
+        compose.onNodeWithText("2 marcadas para borrar", substring = true).performClick(); compose.waitForIdle()
+        fun trash() { compose.onNodeWithText("a la papelera ·", substring = true).performClick(); compose.waitForIdle() }
+
+        trash()
+        answerAndroid(works = setOf(1))
+        until { compose.onAllNodesWithText("Borrar para siempre").fetchSemanticsNodes().isNotEmpty() }
+        shot("14-no-se-mueve")
+        assertEquals("el que falla sigue marcado", Decision.DISCARD, decision(5))
+        assertEquals(Decision.TRASHED, decision(1))
+        // Decir que no lo deja todo igual.
+        compose.onNodeWithText("Dejarlos").performClick(); compose.waitForIdle()
+        assertEquals(listOf(false to listOf(1L, 5L)), media.requests)
+
+        trash()
+        answerAndroid(works = emptySet())
+        until { compose.onAllNodesWithText("Borrar para siempre").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Borrar para siempre").performClick(); compose.waitForIdle()
+        assertEquals("solo se borra para siempre lo que ha fallado", true to listOf(5L), media.requests.last())
+        answerAndroid(works = setOf(5))
+        until { decision(5) == Decision.TRASHED }
+        compose.onNodeWithText("Empezar").assertExists()
+    }
+
+    @Test fun stuckFactsHideNames() {
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("mp4", "video/mp4")
+        assertEquals(
+            "tipo=video/mp4 extensión=mp4 carpeta=Android niveles=6 carpetaRara=no carpetaOculta=no nombreRaro=sí nombreBytes=15 MB=12 legible=sí",
+            stuckFacts("video/mp4", "Android/media/com.whatsapp/WhatsApp/Media/Ana/", "Boda: Ana 1.mp4", 12_500_000, true),
+        )
+        val unknown = stuckFacts("video/ana", "Viaje con Ana/.x/", "boda.ana", 5, false)
+        assertEquals(
+            "tipo=desconocido extensión=desconocida carpeta=otra niveles=2 carpetaRara=no carpetaOculta=sí nombreRaro=no nombreBytes=8 MB=0 legible=no",
+            unknown,
+        )
     }
 }

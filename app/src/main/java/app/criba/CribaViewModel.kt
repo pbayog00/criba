@@ -45,6 +45,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.random.Random
 
+/** De cuántos elementos que Android no ha podido quitar se anotan los detalles en cada tanda. */
+private const val MAX_DESCRIBED = 20
+
 /** Miniaturas que se piden a la vez a Android. */
 private const val LOOKS_AT_ONCE = 8
 
@@ -302,17 +305,36 @@ class CribaViewModel(
         return changes.values.any { it?.decision == Decision.DISCARD }
     }
 
-    fun trashRequest(items: List<MediaItem>): PendingIntent = media.trashRequest(items)
+    /** [permanent] borra sin pasar por la papelera. */
+    fun removalRequest(items: List<MediaItem>, permanent: Boolean): PendingIntent =
+        if (permanent) media.deleteRequest(items) else media.trashRequest(items)
 
-    /** Tras confirmar en el diálogo de Android. Solo cuenta lo que de verdad ha desaparecido. */
-    fun onTrashConfirmed(requested: List<MediaItem>, done: (List<MediaItem>) -> Unit) {
+    /**
+     * Tras confirmar en el diálogo de Android, que responde que sí aunque algún elemento le haya fallado.
+     * Solo cuenta lo que de verdad ha desaparecido; [done] recibe eso y lo que sigue ahí.
+     */
+    fun onRemovalConfirmed(
+        requested: List<MediaItem>,
+        permanent: Boolean,
+        done: (gone: List<MediaItem>, stuck: List<MediaItem>) -> Unit,
+    ) {
         viewModelScope.launch {
             val alive = withContext(io) { media.load() }.mapTo(HashSet()) { it.key }
-            val gone = requested.filter { it.key !in alive }
-            EventLog.add("papelera", "pedidas" to requested.size, "movidas" to gone.size)
+            val (stuck, gone) = requested.partition { it.key in alive }
+            EventLog.add(
+                if (permanent) "borrado definitivo" else "papelera",
+                "pedidas" to requested.size, "hechas" to gone.size,
+                "vídeosPedidos" to requested.count { it.isVideo }, "vídeosHechos" to gone.count { it.isVideo },
+            )
+            withContext(io) {
+                for (item in stuck.take(MAX_DESCRIBED)) {
+                    runCatching { EventLog.add("sigue ahí ${media.describeStuck(item)}") }
+                        .onFailure { EventLog.error("sin datos de lo que sigue ahí", it) }
+                }
+            }
             update(gone.associate { it.key to it.record(Decision.TRASHED) })
             reload()
-            done(gone)
+            done(gone, stuck)
         }
     }
 

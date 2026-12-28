@@ -64,6 +64,8 @@ Lo marcado sigue intacto en el móvil hasta que lo confirmas. Llegas a la lista 
 
 Puedes salir sin confirmar: la lista se queda guardada.
 
+A veces Android acepta el borrado pero no consigue mover algún archivo a la papelera. En ese caso Criba te avisa y te ofrece borrarlo definitivamente. Así no se puede recuperar, por lo que siempre lo pregunta antes. Si puedes, [infórmanos](#informar-de-un-fallo) con el registro: anota de qué tipo son esos archivos, sin su nombre.
+
 ## Recuperar algo
 
 Lo borrado pasa a la papelera de Android y se elimina solo a los 30 días. Hasta entonces puedes restaurarlo desde una app de galería que muestre esa papelera. Al restaurarlo, Criba lo vuelve a contar como pendiente de revisar.

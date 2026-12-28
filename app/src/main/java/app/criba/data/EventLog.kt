@@ -12,7 +12,8 @@ import java.util.concurrent.Executors
  *
  * No debe contener nada personal: ni nombres, álbumes, rutas, identificadores o fechas. Por eso los datos de cada
  * línea solo pueden ser números, el momento se cuenta desde que se abrió la app y de los errores se anota el tipo
- * y el lugar del código, nunca el mensaje, que puede llevar rutas. El texto de [add] debe ser siempre fijo.
+ * y el lugar del código, nunca el mensaje, que puede llevar rutas. El texto de [add] debe ser siempre fijo o salir de valores
+ * conocidos, como los de [stuckFacts].
  */
 object EventLog {
     private const val MAX_BYTES = 128 * 1024L

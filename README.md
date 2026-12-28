@@ -11,7 +11,7 @@ App Android para limpiar fotos y vídeos deslizando: a la derecha se conservan, 
 ## Qué hace
 
 - **Deslizar para decidir.** Solo cuenta si sueltas pasado el umbral, y el móvil vibra al cruzarlo. También hay botones y deshacer.
-- **Nada se borra sin confirmar.** Lo descartado va a una lista que revisas al final. Al confirmar, pasa a la papelera de Android, de donde se puede recuperar durante 30 días.
+- **Nada se borra sin confirmar.** Lo descartado va a una lista que revisas al final. Al confirmar, pasa a la papelera de Android, de donde se puede recuperar durante 30 días. Si Android no consigue mover algo, Criba te pregunta si quieres borrarlo definitivamente.
 - **Filtros y orden.** Fotos, vídeos o ambos, por fechas y álbumes. En orden aleatorio, por tamaño o por fecha.
 - **Duplicados y parecidas.** Agrupa los archivos idénticos, las ráfagas y las versiones de una misma foto, como las que llegan por WhatsApp. En cada grupo te quedas con una, varias o todas.
 - **Recuerda lo revisado.** Lo que ya conservaste no vuelve a salir, salvo que lo pidas.
