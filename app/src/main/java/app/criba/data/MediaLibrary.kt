@@ -2,13 +2,23 @@ package app.criba.data
 
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.Bitmap
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import android.util.Size
+import java.io.FileNotFoundException
+import java.io.InputStream
 
 interface MediaLibrary {
     /** Fotos y vídeos del móvil, sin contar lo que ya está en la papelera. */
     fun load(): List<MediaItem>
+
+    /** Contenido del archivo, para compararlo con otros. */
+    fun open(item: MediaItem): InputStream
+
+    /** Versión reducida y ya girada, para comparar fotos parecidas. */
+    fun thumbnail(item: MediaItem): Bitmap
 
     /** Petición que muestra el diálogo de Android para mover los elementos a la papelera. */
     fun trashRequest(items: List<MediaItem>): PendingIntent
@@ -50,6 +60,12 @@ class DeviceMediaLibrary(private val context: Context) : MediaLibrary {
         }
         return items
     }
+
+    override fun open(item: MediaItem): InputStream =
+        context.contentResolver.openInputStream(item.uri) ?: throw FileNotFoundException(item.name)
+
+    override fun thumbnail(item: MediaItem): Bitmap =
+        context.contentResolver.loadThumbnail(item.uri, Size(128, 128), null)
 
     override fun trashRequest(items: List<MediaItem>): PendingIntent =
         MediaStore.createTrashRequest(context.contentResolver, items.map { it.uri }, true)

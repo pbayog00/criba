@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,9 +60,13 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.criba.data.Decision
+import app.criba.data.EventLog
+import app.criba.data.Likeness
 import app.criba.data.MediaItem
 import app.criba.ui.CribaTheme
+import app.criba.ui.DuplicatesScreen
 import app.criba.ui.HomeScreen
+import app.criba.ui.LogScreen
 import app.criba.ui.ReviewScreen
 import app.criba.ui.StatsScreen
 import app.criba.ui.SwipeScreen
@@ -113,6 +118,7 @@ private fun Root(model: CribaViewModel) {
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         access = context.access()
+        EventLog.add("acceso ${access.name}")
         if (access != Access.NONE) model.refresh()
     }
 
@@ -144,7 +150,7 @@ private fun Welcome(onAllow: () -> Unit) {
     }
 }
 
-enum class Screen { HOME, SWIPE, REVIEW, STATS }
+enum class Screen { HOME, SWIPE, REVIEW, STATS, DUPLICATES, LOG }
 
 /** Android limita cuántos elementos admite cada petición; las listas enormes van por tandas. */
 private const val TRASH_BATCH = 1000
@@ -153,6 +159,7 @@ private const val TRASH_BATCH = 1000
 fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -> Unit) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var reviewFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var likeness by rememberSaveable { mutableStateOf(Likeness.IDENTICAL) }
     var viewing by remember { mutableStateOf<MediaItem?>(null) }
     var batch by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var waiting by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
@@ -162,6 +169,7 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
 
     fun goHome() {
         model.finish()
+        model.closeCopies()
         screen = Screen.HOME
     }
     fun back() {
@@ -169,6 +177,7 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
             viewing != null -> viewing = null
             // La sesión puede haberse perdido si Android cerró la app en segundo plano.
             screen == Screen.REVIEW && reviewFrom == Screen.SWIPE && model.queue.isNotEmpty() -> screen = Screen.SWIPE
+            screen == Screen.REVIEW && reviewFrom == Screen.DUPLICATES -> screen = Screen.DUPLICATES
             else -> goHome()
         }
     }
@@ -206,10 +215,13 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
         waiting = waiting.drop(TRASH_BATCH)
         runCatching { trash.launch(IntentSenderRequest.Builder(model.trashRequest(batch).intentSender).build()) }
             .onFailure {
+                EventLog.error("Android ha rechazado el borrado", it)
                 finishTrash()
                 scope.launch { snackbar.showSnackbar("Android no ha permitido el borrado: ${it.message}") }
             }
     }
+
+    LaunchedEffect(screen) { EventLog.add("pantalla ${screen.name}") }
 
     val dark = isSystemInDarkTheme() || screen == Screen.SWIPE || viewing != null
     val view = LocalView.current
@@ -235,6 +247,8 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                     onStart = { model.start(); screen = Screen.SWIPE },
                     onReview = ::review,
                     onStats = { screen = Screen.STATS },
+                    onLog = { screen = Screen.LOG },
+                    onDuplicates = { screen = Screen.DUPLICATES },
                     onFullAccess = onFullAccess,
                 )
                 Screen.SWIPE -> SwipeScreen(
@@ -265,6 +279,23 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                     onBack = ::back,
                 )
                 Screen.STATS -> StatsScreen(model.stats, ::back)
+                Screen.LOG -> LogScreen(
+                    onMessage = { message -> scope.launch { snackbar.showSnackbar(message) } },
+                    onBack = ::back,
+                )
+                Screen.DUPLICATES -> {
+                    LaunchedEffect(Unit) { model.scanCopies() }
+                    DuplicatesScreen(
+                        copies = model.copies,
+                        progress = model.scanProgress,
+                        likeness = likeness,
+                        onLikeness = { likeness = it },
+                        onToggle = { model.toggleCopy(likeness, it) },
+                        onOpen = { viewing = it },
+                        onApply = { if (model.applyChoices(likeness)) review() },
+                        onBack = ::back,
+                    )
+                }
             }
         }
         viewing?.let { Viewer(it) { viewing = null } }

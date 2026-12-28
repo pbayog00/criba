@@ -13,6 +13,7 @@ App Android para limpiar fotos y vídeos deslizando: a la derecha se conservan, 
 - **Deslizar para decidir.** Solo cuenta si sueltas pasado el umbral, y el móvil vibra al cruzarlo. También hay botones y deshacer.
 - **Nada se borra sin confirmar.** Lo descartado va a una lista que revisas al final. Al confirmar, pasa a la papelera de Android, de donde se puede recuperar durante 30 días.
 - **Filtros y orden.** Fotos, vídeos o ambos, por fechas y álbumes. En orden aleatorio, por tamaño o por fecha.
+- **Duplicados y parecidas.** Agrupa los archivos idénticos, las ráfagas y las versiones de una misma foto, como las que llegan por WhatsApp. En cada grupo te quedas con una, varias o todas.
 - **Recuerda lo revisado.** Lo que ya conservaste no vuelve a salir, salvo que lo pidas.
 - **Estadísticas.** Espacio enviado a la papelera, decisiones y cuánto queda por revisar.
 - **Google Fotos a un gesto.** Desliza hacia abajo para abrir ahí la foto o el vídeo.
@@ -35,7 +36,8 @@ Para actualizar, instala la versión nueva encima, sin desinstalar la anterior. 
 
 - La app no declara el permiso de internet, y [el manifiesto](app/src/main/AndroidManifest.xml) lo elimina también si alguna librería lo pidiera.
 - Solo pide acceso a fotos y vídeos. Puedes darle acceso a todos o elegir unos cuantos.
-- Las decisiones y los filtros se guardan en el almacenamiento privado de la app.
+- Las decisiones y los filtros se guardan en el almacenamiento privado de la app. Para comparar fotos se guarda también ahí una miniatura de 16 × 16 puntos de cada una.
+- La app lleva un registro de errores y tiempos, sin nombres, álbumes, rutas ni fechas. Solo sale del móvil si tú lo exportas.
 - Si abres una foto en Google Fotos, a partir de ahí se aplica lo que haga esa app.
 
 ## Compilar
@@ -66,12 +68,12 @@ Kotlin y Jetpack Compose, con Coil para las imágenes y Media3 para los vídeos.
 | --- | --- |
 | `CribaViewModel.kt` | Estado de la app: cola, decisiones, deshacer |
 | `MainActivity.kt` | Permisos, navegación y petición de borrado |
-| `data/` | Lectura de la galería, filtros, estadísticas y guardado |
+| `data/` | Lectura de la galería, filtros, duplicados y parecidas, estadísticas, registro y guardado |
 | `ui/` | Pantallas, gesto de deslizar y reproductor de vídeo |
 
 ## Colaborar
 
-Los fallos y las ideas van en [Issues](https://github.com/pbayog00/criba/issues). En un fallo, indica el móvil, la versión de Android y la de Criba, que sale junto al nombre en la pantalla de inicio. Si adjuntas capturas, comprueba que no muestren fotos privadas.
+Los fallos y las ideas van en [Issues](https://github.com/pbayog00/criba/issues). En un fallo, indica el móvil, la versión de Android y la de Criba, que sale junto al nombre en la pantalla de inicio. Ayuda mucho adjuntar el registro: en el inicio, **Informar de un fallo** y **Guardar**. Si adjuntas capturas, comprueba que no muestren fotos privadas.
 
 Para proponer un cambio, abre un pull request y pasa antes las pruebas. Criba no debe pedir nunca permiso de internet.
 

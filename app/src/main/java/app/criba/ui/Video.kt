@@ -17,8 +17,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.C
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import app.criba.data.EventLog
 import app.criba.data.MediaItem
 import kotlinx.coroutines.delay
 
@@ -59,6 +61,8 @@ fun rememberVideo(item: MediaItem, muted: Boolean): VideoState {
             override fun onRenderedFirstFrame() {
                 state.ready = true
             }
+
+            override fun onPlayerError(error: PlaybackException) = EventLog.error("no se ha podido reproducir un vídeo", error)
         }
         state.player.addListener(listener)
         onDispose { state.player.release() }

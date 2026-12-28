@@ -77,6 +77,8 @@ fun HomeScreen(
     onStart: () -> Unit,
     onReview: () -> Unit,
     onStats: () -> Unit,
+    onDuplicates: () -> Unit,
+    onLog: () -> Unit,
     onFullAccess: () -> Unit,
 ) {
     var sheet by remember { mutableStateOf<Sheet?>(null) }
@@ -179,7 +181,7 @@ fun HomeScreen(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         ) {
             Column {
                 SettingRow("Orden", filters.order.label) { sheet = Sheet.ORDER }
@@ -200,6 +202,14 @@ fun HomeScreen(
                 }
             }
         }
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        ) { SettingRow("Duplicados y parecidas", "Buscar", onDuplicates) }
+
+        TextButton(onClick = onLog, modifier = Modifier.padding(vertical = 12.dp)) { Text("Informar de un fallo") }
     }
 
     when (sheet) {

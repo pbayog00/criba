@@ -14,23 +14,29 @@ import android.view.PixelCopy
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ApplicationProvider
 import app.criba.data.Decision
+import app.criba.data.EventLog
 import app.criba.data.Filters
+import app.criba.data.Likeness
 import app.criba.data.MediaItem
 import app.criba.data.MediaLibrary
 import app.criba.data.Order
+import app.criba.data.Record
 import app.criba.data.Store
 import app.criba.ui.CribaTheme
 import coil3.ImageLoader
@@ -52,6 +58,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.IOException
 
 /** Recorre la app con una galería falsa y guarda capturas en build/capturas. */
 @OptIn(DelicateCoilApi::class)
@@ -71,15 +78,22 @@ class AppTest {
     }
     private val media = object : MediaLibrary {
         var gone = emptySet<Long>()
-        override fun load() = items.filter { it.id !in gone }
+        var added = emptyList<MediaItem>()
+        var thumbnails = 0
+        override fun load() = (items + added).filter { it.id !in gone }
+        /** Las del mismo tamaño son iguales. */
+        override fun open(item: MediaItem) = "${item.size}".byteInputStream()
+        override fun thumbnail(item: MediaItem): Bitmap = picture(item).also { thumbnails++ }
         override fun trashRequest(items: List<MediaItem>): PendingIntent = error("no se usa")
     }
     private lateinit var model: CribaViewModel
 
     @Before fun setUp() {
-        val engine = FakeImageLoaderEngine.Builder()
-            .apply { items.forEach { item -> intercept({ it == item.uri }, picture(item).asImage()) } }
-            .build()
+        val engine = FakeImageLoaderEngine.Builder().apply {
+            val copies = (21L..24L) + (31L..33L) + 40L
+            (items + copies.map { id -> items[0].copy(id = id, isVideo = id == 24L) })
+                .forEach { item -> intercept({ it == item.uri }, picture(item).asImage()) }
+        }.build()
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(app).components { add(engine) }.build())
         val store = Store(app)
         store.save(Filters(order = Order.SIZE_DESC))
@@ -88,13 +102,16 @@ class AppTest {
 
     private fun picture(item: MediaItem): Bitmap {
         val b = Bitmap.createBitmap(item.width / 2, item.height / 2, Bitmap.Config.ARGB_8888)
-        val hue = item.id * 47f % 360
+        // Las copias añadidas comparten escena con su original; en la ráfaga, el sol se mueve un poco.
+        val scene = when (item.id) { 23L -> 4L; 24L -> 5L; 40L -> 2L; in 21L..33L -> 1L; else -> item.id }
+        val move = if (item.id in 31L..33L) (item.id - 30) * .04f else 0f
+        val hue = scene * 47f % 360
         val w = b.width.toFloat()
         val h = b.height.toFloat()
         fun color(shift: Float, s: Float, v: Float) = android.graphics.Color.HSVToColor(floatArrayOf((hue + shift) % 360, s, v))
         Canvas(b).apply {
             drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, color(0f, .35f, .95f), color(40f, .5f, .8f), Shader.TileMode.CLAMP) })
-            drawCircle(w * .68f, h * .3f, w * .11f, Paint().apply { color = android.graphics.Color.WHITE; alpha = 220 })
+            drawCircle(w * (.68f - move), h * .3f, w * .11f, Paint().apply { color = android.graphics.Color.WHITE; alpha = 220 })
             drawOval(-w * .3f, h * .62f, w * .8f, h * 1.4f, Paint().apply { color = color(80f, .55f, .55f) })
             drawOval(w * .25f, h * .72f, w * 1.4f, h * 1.5f, Paint().apply { color = color(100f, .6f, .38f) })
         }
@@ -292,5 +309,143 @@ class AppTest {
         compose.onAllNodesWithTag("tarjeta").assertCountEquals(0)
         until { model.pending.size == 1 }
         shot("9-final")
+    }
+
+    private fun pressBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun tap(description: String) {
+        compose.onNodeWithContentDescription(description).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun copyOf(id: Long, newId: Long, album: String) =
+        items.first { it.id == id }.copy(id = newId, album = album, name = "COPIA_$newId")
+
+    private fun openCopies(likeness: Likeness) {
+        compose.onNodeWithText("Duplicados y parecidas").performScrollTo().performClick()
+        until { likeness in model.copies }
+        compose.waitForIdle()
+    }
+
+    @Test fun duplicates() {
+        // Copias de la 1 (tres en total), de la 4 y del vídeo, la 5. La de WhatsApp de la 1 ya se había conservado.
+        media.added = listOf(
+            copyOf(1, 21, "WhatsApp Images"), copyOf(1, 22, "Download"), copyOf(4, 23, "Camera"), copyOf(5, 24, "WhatsApp Video"),
+        )
+        val kept = media.added[0]
+        Store(app).save(mapOf(kept.key to Record(Decision.KEEP, false, kept.size)))
+        launch()
+        fun groups() = model.copies.getValue(Likeness.IDENTICAL)
+
+        shot("10-inicio")
+        openCopies(Likeness.IDENTICAL)
+        shot("11-identicas")
+        assertEquals(3, groups().size)
+        compose.onNodeWithText("Descartar 4 copias", substring = true).assertExists()
+
+        // Quitar la única elegida deja el grupo intacto; elegir otra cambia la que se queda.
+        tap("IMG_1")
+        compose.onNodeWithText("Descartar 2 copias", substring = true).assertExists()
+        tap("COPIA_22")
+        assertEquals(1, model.records.size)
+        compose.onNodeWithText("Descartar 4 copias", substring = true).performClick()
+        until { model.pending.size == 4 }
+        compose.onNodeWithText("Antes de borrar").assertExists()
+        assertEquals(Decision.DISCARD, decision(1))
+        assertEquals("hereda que ya estaba conservada", Decision.KEEP, model.records[media.added[1].key]?.decision)
+        assertEquals("las demás siguen por revisar", null, model.records[media.added[2].key]?.decision)
+        assertTrue(groups().isEmpty())
+
+        // Al rescatar una, su grupo vuelve sin nada elegido.
+        tap("IMG_1")
+        pressBack()
+        assertEquals(setOf(1L, 22L), groups().single().items.map { it.id }.toSet())
+        compose.onNodeWithText("Elige con cuáles te quedas").assertExists()
+
+        media.gone = setOf(22)
+        compose.runOnIdle { model.refresh() }
+        until { groups().isEmpty() }
+        compose.onNodeWithText("No hay copias idénticas.").assertExists()
+        pressBack()
+        compose.onNodeWithText("Empezar").assertExists()
+        assertTrue(model.copies.isEmpty())
+    }
+
+    @Test fun similarPhotos() {
+        // Una ráfaga de cuatro con la 1, y dos versiones de la 2.
+        val first = items[0]
+        media.added = (1L..3L).map { first.copy(id = 30 + it, size = first.size - it * 90_000, dateMs = first.dateMs + it * 900, name = "RAFAGA_$it") } +
+            items[1].copy(id = 40, size = 310_000, width = 900, height = 1200, dateMs = 1_700_000_000_000, album = "WhatsApp Images", name = "RECIBIDA")
+        media.gone = setOf(10) // Se dibuja casi igual que la 2.
+        launch()
+        fun groups() = model.copies.getValue(Likeness.SIMILAR)
+        fun decisions(vararg ids: Long) = ids.map { id -> model.records.entries.find { it.key.startsWith("$id-") }?.value?.decision }
+
+        openCopies(Likeness.SIMILAR)
+        compose.onNodeWithText("No hay copias idénticas.").assertExists()
+        compose.onNodeWithText("Parecidas", substring = true).performClick(); compose.waitForIdle()
+        assertEquals(setOf(setOf(1L, 31L, 32L, 33L), setOf(2L, 40L)), groups().map { g -> g.items.map { it.id }.toSet() }.toSet())
+        // De entrada no se descarta ninguna.
+        compose.onNodeWithText("Elige con cuáles te quedas").assertIsNotEnabled()
+        tap("RAFAGA_1"); tap("RAFAGA_3")
+        shot("12-parecidas")
+        compose.onNodeWithText("Descartar 2 fotos", substring = true).performClick(); compose.waitForIdle()
+        assertEquals(listOf(Decision.DISCARD, Decision.KEEP, Decision.DISCARD, Decision.KEEP), decisions(1, 31, 32, 33))
+        assertEquals("el grupo sin elegir no se toca", listOf(null, null), decisions(2, 40))
+
+        // Quedarse con todas también cierra el grupo.
+        pressBack()
+        assertEquals(1, groups().size)
+        tap("IMG_2"); tap("RECIBIDA")
+        compose.onNodeWithText("Conservar las elegidas").performClick(); compose.waitForIdle()
+        assertEquals(listOf(Decision.KEEP, Decision.KEEP), decisions(2, 40))
+        compose.onNodeWithText("No hay fotos parecidas.").assertExists()
+
+        // Y no vuelve en la siguiente búsqueda, que ya no necesita leer las fotos.
+        pressBack()
+        val read = media.thumbnails
+        openCopies(Likeness.SIMILAR)
+        assertTrue(groups().isEmpty())
+        assertEquals(read, media.thumbnails)
+    }
+
+    @Test fun logHasNothingPersonal() {
+        val folder = File(app.filesDir, "prueba").apply { mkdirs() }
+        val handler = Thread.getDefaultUncaughtExceptionHandler()
+        EventLog.start(folder)
+        try {
+            media.added = listOf(copyOf(1, 21, "WhatsApp Images"))
+            launch()
+            openCopies(Likeness.SIMILAR)
+            compose.onNodeWithText("Descartar 1 copia", substring = true).performClick(); compose.waitForIdle()
+            pressBack(); pressBack()
+            EventLog.error("fallo", IllegalStateException("/storage/emulated/0/DCIM/IMG_1.jpg", IOException("IMG_2")))
+            compose.onNodeWithText("Informar de un fallo").performScrollTo().performClick(); compose.waitForIdle()
+            until { compose.onAllNodesWithText("Criba ${BuildConfig.VERSION_NAME}", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            shot("13-registro")
+
+            val text = EventLog.text()
+            for (expected in listOf("galería fotos=12 vídeos=1", "idénticas grupos=1", "elegir idénticas descartadas=1", "IllegalStateException", "causa: java.io.IOException")) {
+                assertTrue("falta «$expected» en:\n$text", expected in text)
+            }
+            for (private in listOf("IMG_", "COPIA_", "WhatsApp", "Camera", "DCIM", "storage", "content:", items[0].key, "${items[0].size}")) {
+                assertTrue("«$private» en:\n$text", private !in text)
+            }
+
+            compose.onNodeWithText("Abrir un issue").performClick()
+            assertEquals("https://github.com/pbayog00/criba/issues/new", shadowOf(compose.activity).nextStartedActivity.dataString)
+
+            // No crece sin límite y conserva lo último.
+            repeat(9_000) { EventLog.add("relleno para llenar el registro", "n" to it) }
+            assertTrue(EventLog.text().endsWith("n=8999\n"))
+            assertTrue(folder.listFiles()!!.sumOf { it.length() } < 270 * 1024)
+            EventLog.clear()
+            assertEquals(0, folder.listFiles()!!.size)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(handler)
+        }
     }
 }

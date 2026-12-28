@@ -40,6 +40,21 @@ Puedes deslizar en toda la zona entre la barra superior y los botones, no solo e
 
 Si no tienes Google Fotos, se abre otra galería.
 
+## Duplicados y parecidas
+
+En el inicio, toca **Duplicados y parecidas**. Busca en toda la galería, sin tener en cuenta los filtros.
+
+- **Idénticas:** fotos y vídeos con el mismo contenido, aunque cambien el nombre o la carpeta. Criba propone quedarse con la de la cámara y, si no la hay, con la más antigua.
+- **Parecidas:** solo fotos. Junta las ráfagas, hechas con pocos segundos de diferencia, y las versiones de una misma foto con otra calidad o tamaño. Puede equivocarse, así que aquí no propone nada: eliges tú.
+
+Toca las que quieras conservar, una, varias o todas, y mantén pulsado para verlas en grande. En cuanto eliges una, las demás del grupo quedan para descartar. Si no eliges ninguna, el grupo se queda como está.
+
+El botón de abajo aplica lo elegido en todos los grupos de esa pestaña. Lo descartado pasa a la lista de revisión, donde aún puedes rescatarlo. Los grupos ya decididos no vuelven a salir, salvo que aparezca otra foto que encaje. Lo elegido se pierde si vuelves al inicio sin aplicarlo.
+
+La primera búsqueda de parecidas tarda más, porque hay que mirar todas las fotos. Si sales a medias, sigue donde se quedó.
+
+Android no enseña a Criba la ubicación guardada dentro de las fotos. Por eso, dos copias que solo se distingan en eso saldrán como idénticas.
+
 ## Revisar y borrar
 
 Lo marcado sigue intacto en el móvil hasta que lo confirmas. Llegas a la lista desde el icono de la papelera, arriba a la derecha, o desde el inicio.
@@ -54,6 +69,15 @@ Puedes salir sin confirmar: la lista se queda guardada.
 Lo borrado pasa a la papelera de Android y se elimina solo a los 30 días. Hasta entonces puedes restaurarlo desde una app de galería que muestre esa papelera. Al restaurarlo, Criba lo vuelve a contar como pendiente de revisar.
 
 El espacio no queda libre hasta que se vacía la papelera.
+
+## Informar de un fallo
+
+En el inicio, toca **Informar de un fallo**. Verás el registro completo, tal como se exporta: versión de Criba y de Android, modelo del móvil, pantallas abiertas, cantidades, tiempos y errores. No lleva fotos, nombres, álbumes, rutas ni fechas.
+
+1. Toca **Guardar** y elige dónde dejar el archivo.
+2. Toca **Abrir un issue**, que abre GitHub en el navegador, y adjunta ahí el archivo.
+
+Criba no envía nada por su cuenta. **Vaciar registro** lo borra del móvil.
 
 ## Preguntas frecuentes
 
