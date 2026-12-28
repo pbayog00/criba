@@ -67,6 +67,7 @@ import app.criba.data.Likeness
 import app.criba.data.MediaItem
 import app.criba.ui.CribaTheme
 import app.criba.ui.DuplicatesScreen
+import app.criba.ui.GroupViewer
 import app.criba.ui.HomeScreen
 import app.criba.ui.LogScreen
 import app.criba.ui.ReviewScreen
@@ -332,7 +333,25 @@ fun Navigation(model: CribaViewModel, partialAccess: Boolean, onFullAccess: () -
                 onDismiss = { offerPermanent = emptyList() },
             )
         }
-        viewing?.let { Viewer(it) { viewing = null } }
+        viewing?.let { item ->
+            if (screen == Screen.DUPLICATES) {
+                val group = model.copies[likeness]?.find { group -> group.items.any { it.key == item.key } }
+                if (group != null) {
+                    GroupViewer(
+                        group = group,
+                        start = item,
+                        onKeep = { model.keepCopy(likeness, it) },
+                        onDiscard = { model.discardCopy(likeness, group, it) },
+                        onClose = { viewing = null },
+                    )
+                } else {
+                    // Se ha borrado desde otra app y ya no hay grupo que comparar.
+                    LaunchedEffect(item) { viewing = null }
+                }
+            } else {
+                Viewer(item) { viewing = null }
+            }
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 96.dp))
     }
 }

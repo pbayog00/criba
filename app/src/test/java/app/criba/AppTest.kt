@@ -24,6 +24,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.test.core.app.ApplicationProvider
 import app.criba.data.Decision
 import app.criba.data.EventLog
+import app.criba.data.Fate
 import app.criba.data.Filters
 import app.criba.data.Likeness
 import app.criba.data.MediaItem
@@ -506,5 +509,49 @@ class AppTest {
             "tipo=desconocido extensión=desconocida carpeta=otra niveles=2 carpetaRara=no carpetaOculta=sí nombreRaro=no nombreBytes=8 MB=0 legible=no",
             unknown,
         )
+    }
+
+    @Test fun comparesAGroupInLarge() {
+        media.added = (31L..33L).map { items[0].copy(id = it, size = items[0].size - it * 90_000, dateMs = items[0].dateMs + (it - 30) * 900, name = "RAFAGA_$it") }
+        media.gone = setOf(10) // Se dibuja casi igual que la 2.
+        launch()
+        fun group() = model.copies.getValue(Likeness.SIMILAR).single()
+        fun fates() = group().items.map(group()::fate)
+        fun swipe(dx: Float) {
+            compose.onNodeWithTag("grupo").performTouchInput { down(center); repeat(10) { moveBy(Offset(dx / 10, 0f), 16) }; up() }
+            compose.waitForIdle()
+        }
+        openCopies(Likeness.SIMILAR)
+        compose.onNodeWithText("Parecidas", substring = true).performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("RAFAGA_31").performTouchInput { longClick() }; compose.waitForIdle()
+        compose.onNodeWithText("2 de 4").assertExists()
+
+        // Descartar una sin haber elegido deja las demás.
+        compose.onNodeWithText("Descartar").performClick(); compose.waitForIdle()
+        assertEquals(listOf(Fate.STAYS, Fate.GOES, Fate.STAYS, Fate.STAYS), fates())
+        swipe(-700f)
+        compose.onNodeWithText("3 de 4").assertExists()
+        shot("15-grupo")
+        compose.onNodeWithText("Descartar").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("4 de 4: Se queda").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Descartar").performClick(); compose.waitForIdle()
+        compose.onNodeWithContentDescription("1 de 4: Se queda").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Descartar").assertIsNotEnabled()
+        swipe(-700f)
+        compose.onNodeWithText("Conservar").performClick(); compose.waitForIdle()
+        assertEquals(listOf(Fate.STAYS, Fate.STAYS, Fate.GOES, Fate.GOES), fates())
+
+        // Ampliada, arrastrar mueve la foto y no cambia de página.
+        compose.onNodeWithTag("grupo").performTouchInput { doubleClick() }; compose.waitForIdle()
+        swipe(-300f)
+        compose.onNodeWithText("2 de 4").assertExists()
+        compose.onNodeWithTag("grupo").performTouchInput { doubleClick() }; compose.waitForIdle()
+        swipe(700f)
+        compose.onNodeWithText("1 de 4").assertExists()
+
+        // Al volver, la lista refleja lo elegido y sigue sin aplicarse.
+        pressBack()
+        compose.onNodeWithText("Descartar 2 fotos", substring = true).assertExists()
+        assertTrue(model.records.isEmpty())
     }
 }

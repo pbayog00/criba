@@ -47,9 +47,11 @@ En el inicio, toca **Duplicados y parecidas**. Busca en toda la galería, sin te
 - **Idénticas:** fotos y vídeos con el mismo contenido, aunque cambien el nombre o la carpeta. Criba propone quedarse con la de la cámara y, si no la hay, con la más antigua.
 - **Parecidas:** solo fotos. Junta las ráfagas, hechas con pocos segundos de diferencia, y las versiones de una misma foto con otra calidad o tamaño. Puede equivocarse, así que aquí no propone nada: eliges tú.
 
-Toca las que quieras conservar, una, varias o todas, y mantén pulsado para verlas en grande. En cuanto eliges una, las demás del grupo quedan para descartar. Si no eliges ninguna, el grupo se queda como está.
+Toca las que quieras conservar, una, varias o todas. En cuanto eliges una, las demás del grupo quedan para descartar. Si no eliges ninguna, el grupo se queda como está.
 
-El botón de abajo aplica lo elegido en todos los grupos de esa pestaña. Lo descartado pasa a la lista de revisión, donde aún puedes rescatarlo. Los grupos ya decididos no vuelven a salir, salvo que aparezca otra foto que encaje. Lo elegido se pierde si vuelves al inicio sin aplicarlo.
+Mantén pulsada una para verla en grande. Ahí deslizas a los lados para pasar por las demás del grupo, y debajo tienes sus miniaturas con lo que pasará con cada una. **Conservar** y **Descartar** deciden la que estás viendo; la última que se queda no se puede descartar.
+
+El botón de abajo de la lista aplica lo elegido en todos los grupos de esa pestaña. Lo descartado pasa a la lista de revisión, donde aún puedes rescatarlo. Los grupos ya decididos no vuelven a salir, salvo que aparezca otra foto que encaje. Lo elegido se pierde si vuelves al inicio sin aplicarlo.
 
 La primera búsqueda de parecidas tarda más, porque hay que mirar todas las fotos. Si sales a medias, sigue donde se quedó.
 

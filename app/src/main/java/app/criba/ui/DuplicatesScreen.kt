@@ -40,9 +40,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.criba.data.CopyGroup
+import app.criba.data.Fate
 import app.criba.data.Likeness
 import app.criba.data.MediaItem
 import coil3.compose.AsyncImage
@@ -173,15 +175,10 @@ private fun Group(
             for (row in group.items.chunked(COLUMNS)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (item in row) {
-                        val fate = when {
-                            group.chosen.isEmpty() -> Fate.OPEN
-                            item.key in group.chosen -> Fate.STAYS
-                            else -> Fate.GOES
-                        }
                         val details =
                             if (identical) listOf(item.album, item.name)
                             else listOf(formatSize(item.size), "${item.width} × ${item.height}", item.album)
-                        Copy(item, fate, details, { onToggle(item) }, { onOpen(item) }, Modifier.weight(1f))
+                        Copy(item, group.fate(item), details, { onToggle(item) }, { onOpen(item) }, Modifier.weight(1f))
                     }
                     repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -190,7 +187,23 @@ private fun Group(
     }
 }
 
-private enum class Fate(val label: String) { OPEN("Sin elegir"), STAYS("Se queda"), GOES("Se descarta") }
+val Fate.label
+    get() = when (this) {
+        Fate.OPEN -> "Sin elegir"
+        Fate.STAYS -> "Se queda"
+        Fate.GOES -> "Se descarta"
+    }
+
+@Composable
+fun FateBadge(fate: Fate, size: Dp, modifier: Modifier = Modifier) {
+    val badge = modifier.size(size)
+    val inner = size / 5
+    when (fate) {
+        Fate.OPEN -> Box(badge.background(Color.Black.copy(alpha = .25f), CircleShape).border(2.dp, Color.White, CircleShape))
+        Fate.STAYS -> Icon(Icons.Check, null, badge.background(KeepColor, CircleShape).padding(inner), tint = Color.White)
+        Fate.GOES -> Icon(Icons.Trash, null, badge.background(DiscardColor, CircleShape).padding(inner), tint = Color.White)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -223,12 +236,7 @@ private fun Copy(
                 alpha = if (fate == Fate.GOES) .4f else 1f,
                 contentScale = ContentScale.Crop,
             )
-            val badge = Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp)
-            when (fate) {
-                Fate.OPEN -> Box(badge.background(Color.Black.copy(alpha = .25f), CircleShape).border(2.dp, Color.White, CircleShape))
-                Fate.STAYS -> Icon(Icons.Check, null, badge.background(KeepColor, CircleShape).padding(5.dp), tint = Color.White)
-                Fate.GOES -> Icon(Icons.Trash, null, badge.background(DiscardColor, CircleShape).padding(5.dp), tint = Color.White)
-            }
+            FateBadge(fate, 26.dp, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         Text(
             fate.label,

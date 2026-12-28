@@ -1,6 +1,8 @@
 package app.criba
 
+import app.criba.data.CopyGroup
 import app.criba.data.Decision
+import app.criba.data.Fate
 import app.criba.data.MediaItem
 import app.criba.data.Record
 import app.criba.data.currentGroups
@@ -51,6 +53,17 @@ class DuplicatesTest {
         val copies = listOf(item(1, 9, "WhatsApp Images", date = 0), item(2, 9, date = 50), item(3, 9, "Download", date = 10))
         assertEquals(2L, suggestedKeeper(copies).id)
         assertEquals(1L, suggestedKeeper(copies - copies[1]).id)
+    }
+
+    @Test fun discardingOneByOneLeavesAtLeastOne() {
+        val (a, b, c) = listOf(item(1, 9), item(2, 9), item(3, 9))
+        val open = CopyGroup(listOf(a, b, c), emptySet())
+        val withoutA = open.copy(chosen = open.without(a))
+        assertEquals("al descartar una, se quedan las demás", setOf(b.key, c.key), withoutA.chosen)
+        val onlyC = withoutA.copy(chosen = withoutA.without(b))
+        assertEquals(listOf(Fate.GOES, Fate.GOES, Fate.STAYS), listOf(a, b, c).map(onlyC::fate))
+        assertTrue(!onlyC.canDiscard(c))
+        assertEquals("la última no se puede descartar", setOf(c.key), onlyC.without(c))
     }
 
     @Test fun neverAWholeGroup() {

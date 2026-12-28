@@ -8,11 +8,29 @@ import java.security.MessageDigest
 
 enum class Likeness { IDENTICAL, SIMILAR }
 
+enum class Fate { OPEN, STAYS, GOES }
+
 /**
  * Fotos o vídeos entre los que elegir. Las de [chosen] se quedan y las demás sobran.
  * Mientras no se elija ninguna, se quedan todas: nunca sobra un grupo entero.
  */
 data class CopyGroup(val items: List<MediaItem>, val chosen: Set<String>) {
+    fun fate(item: MediaItem) = when {
+        chosen.isEmpty() -> Fate.OPEN
+        item.key in chosen -> Fate.STAYS
+        else -> Fate.GOES
+    }
+
+    /** La única que se queda no se puede descartar. */
+    fun canDiscard(item: MediaItem) = chosen != setOf(item.key)
+
+    /** Las elegidas tras descartar [item]. Si aún no se había elegido, se quedan todas las demás. */
+    fun without(item: MediaItem): Set<String> = when {
+        !canDiscard(item) -> chosen
+        chosen.isEmpty() -> items.map { it.key }.toSet() - item.key
+        else -> chosen - item.key
+    }
+
     val extra get() = if (chosen.isEmpty()) emptyList() else items.filter { it.key !in chosen }
 }
 

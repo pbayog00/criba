@@ -274,6 +274,14 @@ class CribaViewModel(
         chosen = chosen + (likeness to if (item.key in now) now - item.key else now + item.key)
     }
 
+    fun keepCopy(likeness: Likeness, item: MediaItem) {
+        chosen = chosen + (likeness to chosen[likeness].orEmpty() + item.key)
+    }
+
+    fun discardCopy(likeness: Likeness, group: CopyGroup, item: MediaItem) {
+        chosen = chosen + (likeness to chosen[likeness].orEmpty() - group.chosen + group.without(item))
+    }
+
     /**
      * Aplica lo elegido en los grupos de un tipo. Lo que sobra pasa a la lista de borrado, que aún hay que
      * confirmar. Los grupos sin nada elegido no se tocan. Devuelve si ha marcado algo.
