@@ -16,6 +16,8 @@ En la pantalla de inicio ves cuántos elementos quedan por revisar y cuánto ocu
 - **Álbumes:** uno o varios, con lo que ocupa cada uno.
 - **Volver a ver las conservadas:** incluye también lo que ya decidiste conservar.
 
+Los cambios se aplican al momento: **Listo** cierra el panel y te dice cuántas quedan. **Quitar filtros** los borra todos sin tocar el orden.
+
 Los filtros se combinan entre sí y se guardan. Para liberar espacio rápido, elige **Vídeos** y **Más pesadas primero**.
 
 ## Deslizar
@@ -43,6 +45,8 @@ Si no tienes Google Fotos, se abre otra galería.
 ## Duplicados y parecidas
 
 En el inicio, toca **Duplicados y parecidas**. Busca en toda la galería, sin tener en cuenta los filtros.
+
+![Copias idénticas, fotos parecidas y un grupo en grande](img/duplicados.png)
 
 - **Idénticas:** fotos y vídeos con el mismo contenido, aunque cambien el nombre o la carpeta. Criba propone quedarse con la de la cámara y, si no la hay, con la más antigua.
 - **Parecidas:** solo fotos. Junta las ráfagas, hechas con pocos segundos de diferencia, y las versiones de una misma foto con otra calidad o tamaño. Puede equivocarse, así que aquí no propone nada: eliges tú.
@@ -90,5 +94,9 @@ Criba no envía nada por su cuenta. **Vaciar registro** lo borra del móvil.
 **¿Salen las fotos de la carpeta privada de Google Fotos?** No, Android no deja que otras apps las vean. Las archivadas sí deberían salir si siguen en el móvil.
 
 **¿Salen las que solo están en la nube?** No, Criba solo ve lo que hay en el móvil.
+
+**¿Por qué Criba no ha podido mover algo a la papelera?** Lo decide Android, y no da el motivo. Puedes borrarlo definitivamente desde el aviso o [informar del fallo](#informar-de-un-fallo).
+
+**¿Por qué dos fotos casi iguales no salen como parecidas?** Las ráfagas solo se juntan si hay menos de 10 segundos entre una foto y otra. Con más tiempo, solo salen si son la misma foto con otra calidad o tamaño.
 
 **¿Por qué no aparece una foto?** Puede que ya la revisaras, que un filtro la deje fuera o que Criba no tenga acceso a ella.

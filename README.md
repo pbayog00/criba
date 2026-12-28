@@ -2,10 +2,10 @@
 
 App Android para limpiar fotos y vídeos deslizando: a la derecha se conservan, a la izquierda se marcan para borrar. Todo ocurre en el móvil y la app no tiene permiso de internet.
 
-*Criba is an Android app (14+) to clean up your photos and videos by swiping. It works fully offline and has no internet permission. The interface and docs are in Spanish.*
+*Criba is an Android app (14+) to clean up your photos and videos by swiping, and to weed out duplicates and similar shots. It works fully offline and has no internet permission. The interface and docs are in Spanish.*
 
 <p align="center">
-  <img src="docs/img/demo.gif" width="300" alt="Demo: deslizar fotos a los lados, revisar lo marcado y ver las estadísticas">
+  <img src="docs/img/demo.gif" width="300" alt="Demo: deslizar fotos a los lados, buscar duplicados y parecidas, y elegir en grande con cuál quedarse">
 </p>
 
 ## Qué hace
@@ -20,7 +20,7 @@ App Android para limpiar fotos y vídeos deslizando: a la derecha se conservan, 
 
 La [guía de uso](docs/GUIA.md) lo explica paso a paso.
 
-![Inicio, tarjeta, revisión final y estadísticas](docs/img/capturas.png)
+![Inicio, tarjeta, fotos parecidas y comparación en grande](docs/img/capturas.png)
 
 ## Instalar
 

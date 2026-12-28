@@ -2,7 +2,7 @@
 
 Las fotos que aparecen en la demo y en las capturas son de sus autores y no están cubiertas por la GPL. Se publicaron en Flickr con licencia [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/deed.es) y se han obtenido a través de [Open Images](https://storage.googleapis.com/openimages/web/index.html). Se muestran reducidas, recortadas y con los efectos de la propia app.
 
-Los tamaños, las fechas y los álbumes que se ven junto a ellas son inventados para la demo.
+Los nombres, los tamaños, las fechas y los álbumes que se ven junto a ellas son inventados para la demo. La ráfaga del perro son recortes de una misma foto.
 
 | Foto | Título original | Autor |
 | --- | --- | --- |
