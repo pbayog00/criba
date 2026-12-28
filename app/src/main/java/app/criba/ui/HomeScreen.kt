@@ -4,11 +4,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -37,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +85,7 @@ fun HomeScreen(
     onLog: () -> Unit,
     onFullAccess: () -> Unit,
 ) {
-    var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var filtering by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -110,7 +114,7 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onStats) { Text("Estadísticas") }
+            TextButton(onClick = onLog) { Text("Informar de un fallo") }
         }
 
         PhotoStack(preview, Modifier.padding(vertical = 28.dp))
@@ -166,56 +170,102 @@ fun HomeScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Kind.entries.forEachIndexed { i, kind ->
-                SegmentedButton(
-                    selected = filters.kind == kind,
-                    onClick = { onFilters(filters.copy(kind = kind)) },
-                    shape = SegmentedButtonDefaults.itemShape(i, Kind.entries.size),
-                    icon = {},
-                ) { Text(kind.label) }
-            }
-        }
-
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        ) { SettingRow("Filtros y orden", filtersLabel(filters)) { filtering = true } }
+
+        // Si con letra grande un título ocupa más, los dos bloques crecen a la vez.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column {
-                SettingRow("Orden", filters.order.label) { sheet = Sheet.ORDER }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SettingRow("Fechas", datesLabel(filters)) { sheet = Sheet.DATES }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SettingRow("Álbumes", albumsLabel(filters)) { sheet = Sheet.ALBUMS }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onFilters(filters.copy(includeKept = !filters.includeKept)) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Volver a ver las conservadas", Modifier.weight(1f))
-                    Switch(filters.includeKept, onCheckedChange = { onFilters(filters.copy(includeKept = it)) })
+            Tile("Duplicados y parecidas", "Buscar", Modifier.weight(1f), onDuplicates)
+            Tile("Estadísticas", countOf(stats.reviewed, "revisada", "revisadas"), Modifier.weight(1f), onStats)
+        }
+    }
+
+    if (filtering) FiltersSheet(library.orEmpty(), preview.size, filters, onFilters) { filtering = false }
+}
+
+@Composable
+private fun Tile(title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxHeight().heightIn(min = 112.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(
+                detail,
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Todo lo que acota y ordena la ronda. Cada cambio se aplica al momento. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FiltersSheet(
+    library: List<MediaItem>,
+    count: Int,
+    filters: Filters,
+    onFilters: (Filters) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Filtros y orden", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = { onFilters(Filters(order = filters.order)) },
+                    enabled = filters != Filters(order = filters.order),
+                ) { Text("Quitar filtros") }
+            }
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Kind.entries.forEachIndexed { i, kind ->
+                    SegmentedButton(
+                        selected = filters.kind == kind,
+                        onClick = { onFilters(filters.copy(kind = kind)) },
+                        shape = SegmentedButtonDefaults.itemShape(i, Kind.entries.size),
+                        icon = {},
+                    ) { Text(kind.label) }
                 }
             }
+            SettingRow("Orden", filters.order.label) { sheet = Sheet.ORDER }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("Fechas", datesLabel(filters)) { sheet = Sheet.DATES }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingRow("Álbumes", albumsLabel(filters)) { sheet = Sheet.ALBUMS }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onFilters(filters.copy(includeKept = !filters.includeKept)) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Volver a ver las conservadas", Modifier.weight(1f))
+                Switch(filters.includeKept, onCheckedChange = { onFilters(filters.copy(includeKept = it)) })
+            }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp)) {
+                Text("Listo · ${formatCount(count)} por revisar", fontSize = 16.sp)
+            }
         }
-
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        ) { SettingRow("Duplicados y parecidas", "Buscar", onDuplicates) }
-
-        TextButton(onClick = onLog, modifier = Modifier.padding(vertical = 12.dp)) { Text("Informar de un fallo") }
     }
 
     when (sheet) {
         Sheet.ORDER -> OrderSheet(filters, onFilters) { sheet = null }
         Sheet.DATES -> DatesDialog(filters, onFilters) { sheet = null }
-        Sheet.ALBUMS -> AlbumsSheet(library.orEmpty(), filters, onFilters) { sheet = null }
+        Sheet.ALBUMS -> AlbumsSheet(library, filters, onFilters) { sheet = null }
         null -> Unit
     }
 }
@@ -264,6 +314,15 @@ private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
         Icon(Icons.Next, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Primero los filtros puestos, que son lo que puede extrañar si faltan fotos. */
+private fun filtersLabel(f: Filters): String = listOfNotNull(
+    f.kind.label.takeIf { f.kind != Kind.ALL },
+    datesLabel(f).takeIf { f.from != null || f.to != null },
+    albumsLabel(f).takeIf { f.albums.isNotEmpty() },
+    "Con conservadas".takeIf { f.includeKept },
+    f.order.label,
+).joinToString(" · ")
 
 private fun datesLabel(f: Filters): String = when {
     f.from != null && f.to != null && f.from == f.to -> formatDate(f.from)

@@ -8,7 +8,7 @@ Antes de limpiar en serio, prueba con un par de fotos sin importancia. Si usas G
 
 ## Elegir qué revisar
 
-En la pantalla de inicio ves cuántos elementos quedan por revisar y cuánto ocupan. Puedes acotar con:
+En la pantalla de inicio ves cuántos elementos quedan por revisar y cuánto ocupan. Toca **Filtros y orden** para acotar con:
 
 - **Todo, Fotos o Vídeos.**
 - **Orden:** aleatorio, más pesadas o más ligeras primero, más recientes o más antiguas primero.

@@ -16,6 +16,7 @@ import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -248,6 +249,9 @@ class AppTest {
         launch()
         compose.onNodeWithText("v${BuildConfig.VERSION_NAME}").assertExists()
         shot("1-inicio")
+        for (text in listOf("Empezar", "Filtros y orden", "Duplicados y parecidas", "Estadísticas", "Informar de un fallo")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
         compose.onNodeWithText("Empezar").performClick()
         compose.waitForIdle()
         shot("2-tarjeta")
@@ -303,12 +307,24 @@ class AppTest {
         media.gone = setOf(1, 2)
         launch(dark = true)
         shot("7-inicio-oscuro")
+        compose.onNodeWithText("Filtros y orden").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Vídeos").performClick()
+        until { model.preview.size == 1 }
+        compose.onNodeWithText("Listo · 1 por revisar").assertExists()
+        compose.onNodeWithText("Quitar filtros").performClick()
+        until { model.preview.size == 10 }
         compose.onNodeWithText("Orden").performClick()
         compose.onNodeWithText("Más antiguas primero").performClick()
         compose.waitForIdle()
         assertEquals(Order.DATE_ASC, model.filters.order)
         compose.onNodeWithText("Fechas").performClick(); compose.waitForIdle()
         compose.onNodeWithText("Quitar fechas").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Álbumes").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("WhatsApp Images").performClick(); compose.waitForIdle()
+        assertEquals(setOf("WhatsApp Images"), model.filters.albums)
+        pressBack()
+        compose.onNodeWithText("Listo", substring = true).performClick(); compose.waitForIdle()
+        compose.onNodeWithText("WhatsApp Images · Más antiguas primero").assertExists()
         compose.onNodeWithText("Estadísticas").performClick(); compose.waitForIdle()
         compose.onNodeWithText("Todavía nada.").assertExists()
     }
