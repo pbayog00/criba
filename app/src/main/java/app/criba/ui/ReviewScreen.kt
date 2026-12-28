@@ -74,7 +74,7 @@ fun ReviewScreen(
                             onClick = { onRescue(item) },
                         ),
                 ) {
-                    AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    AsyncImage(item.thumbnail, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Text(
                         listOfNotNull(
                             formatDuration(item.durationMs).takeIf { item.isVideo },

@@ -232,7 +232,7 @@ private fun Copy(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             AsyncImage(
-                item.uri, item.name, Modifier.fillMaxSize(),
+                item.thumbnail, item.name, Modifier.fillMaxSize(),
                 alpha = if (fate == Fate.GOES) .4f else 1f,
                 contentScale = ContentScale.Crop,
             )

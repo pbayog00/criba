@@ -103,14 +103,17 @@ fun ZoomableMedia(item: MediaItem, playing: Boolean, modifier: Modifier = Modifi
             translationX = offset.x
             translationY = offset.y
         }
-        AsyncImage(
-            // Más resolución que la pantalla, para que al ampliar se vea nítida.
-            if (item.isVideo) item.uri
-            else ImageRequest.Builder(LocalContext.current).data(item.uri).size(3000).build(),
-            item.name,
-            zoomed.fillMaxSize(),
-            contentScale = ContentScale.Fit,
-        )
+        // La miniatura se ve al momento, mientras llega el original o arranca el vídeo.
+        AsyncImage(item.thumbnail, item.name, zoomed.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (!item.isVideo) {
+            AsyncImage(
+                // Más resolución que la pantalla, para que al ampliar se vea nítida.
+                ImageRequest.Builder(LocalContext.current).data(item.uri).size(3000).build(),
+                null,
+                zoomed.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        }
         if (item.isVideo && playing) {
             val video = rememberVideo(item, muted = false)
             VideoSurface(video, zoomed.aspectRatio(item.aspectRatio))

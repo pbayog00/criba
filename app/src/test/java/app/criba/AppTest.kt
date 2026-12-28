@@ -46,6 +46,7 @@ import app.criba.data.Record
 import app.criba.data.Store
 import app.criba.data.stuckFacts
 import app.criba.ui.CribaTheme
+import app.criba.ui.Thumbnail
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -106,7 +107,7 @@ class AppTest {
         val engine = FakeImageLoaderEngine.Builder().apply {
             val copies = (21L..24L) + (31L..33L) + 40L
             (items + copies.map { id -> items[0].copy(id = id, isVideo = id == 24L) })
-                .forEach { item -> intercept({ it == item.uri }, picture(item).asImage()) }
+                .forEach { item -> intercept({ it == item.uri || (it as? Thumbnail)?.item?.id == item.id }, picture(item).asImage()) }
         }.build()
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(app).components { add(engine) }.build())
         val store = Store(app)

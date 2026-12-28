@@ -73,7 +73,7 @@ fun GroupViewer(
             )
             CloseButton(onClose)
         }
-        HorizontalPager(pager, Modifier.weight(1f).testTag("grupo"), key = { items[it].key }, pageSpacing = 12.dp) { page ->
+        HorizontalPager(pager, Modifier.weight(1f).testTag("grupo"), beyondViewportPageCount = 1, key = { items[it].key }, pageSpacing = 12.dp) { page ->
             ZoomableMedia(items[page], playing = page == pager.settledPage)
         }
         Text(
@@ -124,7 +124,7 @@ private fun Thumbnails(group: CopyGroup, current: Int, onSelect: suspend (Int) -
                         .semantics { contentDescription = "${i + 1} de ${group.items.size}: ${fate.label}" },
                 ) {
                     AsyncImage(
-                        item.uri, null, Modifier.fillMaxSize().padding(if (i == current) 2.dp else 0.dp),
+                        item.thumbnail, null, Modifier.fillMaxSize().padding(if (i == current) 2.dp else 0.dp),
                         alpha = if (fate == Fate.GOES) .45f else 1f,
                         contentScale = ContentScale.Crop,
                     )

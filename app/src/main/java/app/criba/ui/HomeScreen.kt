@@ -288,7 +288,7 @@ private fun PhotoStack(items: List<MediaItem>, modifier: Modifier) {
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                     top.getOrNull(i)?.let {
-                        AsyncImage(it.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        AsyncImage(it.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
             }

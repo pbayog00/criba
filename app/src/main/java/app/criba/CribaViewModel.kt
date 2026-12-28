@@ -29,6 +29,7 @@ import app.criba.data.findDuplicates
 import app.criba.data.groupSimilar
 import app.criba.data.lookOf
 import app.criba.data.suggestedKeeper
+import app.criba.ui.ImageLoads
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -239,6 +240,8 @@ class CribaViewModel(
         withContext(io) { store.changeLooks(emptyMap(), stale) }
         val missing = photos.filter { it.key !in looks }
         missing.chunked(LOOKS_AT_ONCE).forEachIndexed { i, chunk ->
+            // Lo que está mirando la persona va antes que esta búsqueda.
+            ImageLoads.awaitIdle()
             val new = coroutineScope {
                 chunk.map { item -> async(io) { look(item)?.let { item.key to it } } }.awaitAll()
             }.filterNotNull().toMap()

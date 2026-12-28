@@ -80,7 +80,7 @@ import app.criba.Step
 import app.criba.data.Decision
 import app.criba.data.MediaItem
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
+import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -162,7 +162,7 @@ private fun Ambient(item: MediaItem?) {
     Crossfade(item, animationSpec = tween(500), label = "fondo") { current ->
         if (current != null) {
             AsyncImage(
-                ImageRequest.Builder(LocalContext.current).data(current.uri).size(96).build(),
+                current.thumbnail,
                 null,
                 Modifier.fillMaxSize().blur(70.dp).alpha(.38f),
                 contentScale = ContentScale.Crop,
@@ -368,6 +368,10 @@ private fun MediaCard(
 ) {
     // Si las dimensiones guardadas no cuadran con la imagen real, manda la imagen.
     var ratio by remember { mutableFloatStateOf(item.aspectRatio) }
+    fun adjust(state: AsyncImagePainter.State.Success) {
+        val image = state.result.image
+        if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
+    }
     val density = LocalDensity.current
     val fit = min(motion.width / ratio, motion.height)
     val width = with(density) { (fit * ratio).toDp() }
@@ -403,16 +407,18 @@ private fun MediaCard(
             .background(Color(0xFF1D1D22))
             .testTag(if (isTop) "tarjeta" else "siguiente"),
     ) {
+        // La miniatura se ve al momento, mientras llega el original o arranca el vídeo.
         AsyncImage(
-            item.uri,
+            item.thumbnail,
             if (item.isVideo) "Vídeo ${item.name}" else "Foto ${item.name}",
             Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
-            onSuccess = { state ->
-                val image = state.result.image
-                if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
-            },
+            // La proporción exacta de una foto la da el original; la miniatura está redondeada.
+            onSuccess = { if (item.isVideo || item.width <= 0 || item.height <= 0) adjust(it) },
         )
+        if (!item.isVideo) {
+            AsyncImage(item.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onSuccess = ::adjust)
+        }
         if (video != null) {
             VideoSurface(video, Modifier.fillMaxSize())
             if (!video.playing) {
